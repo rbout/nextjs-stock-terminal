@@ -1,9 +1,9 @@
 "use client";
 
-import { Briefcase, ChevronDown, Home, LineChart, PanelLeftClose } from "lucide-react";
+import { Briefcase, ChevronDown, Home, LineChart, LogOut, PanelLeftClose } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import type { ComponentType } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useRef, useState, type ComponentType } from "react";
 
 type NavItem = {
   href: string;
@@ -24,6 +24,10 @@ type SidebarProps = {
 
 export default function Sidebar({userName = "Sophie Bennett", userEmail = "sophie.bennett@gmail.com"}: SidebarProps) {
   const pathname = usePathname();
+  const router = useRouter();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
 
   const initials = userName
     .split(" ")
@@ -32,23 +36,67 @@ export default function Sidebar({userName = "Sophie Bennett", userEmail = "sophi
     .join("")
     .toUpperCase();
 
+  useEffect(() => {
+    if (!menuOpen) return;
+
+    function handleClickOutside(event: MouseEvent) {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+        setMenuOpen(false);
+      }
+    }
+
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [menuOpen]);
+
+  async function handleLogout() {
+    setIsLoggingOut(true);
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+    } finally {
+      router.push("/login");
+      router.refresh();
+    }
+  }
+
   return (
     <aside className="flex w-52 shrink-0 flex-col border-r border-card-border bg-card">
-      <button
-        type="button"
-        className="flex cursor-pointer items-center gap-3 border-b border-card-border px-4 py-4 text-left hover:bg-card"
-      >
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent/15 text-sm font-semibold text-accent">
-          {initials}
-        </div>
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-semibold text-primary">
-            {userName}
-          </p>
-          <p className="truncate text-xs text-secondary">{userEmail}</p>
-        </div>
-        <ChevronDown size={16} className="shrink-0 text-secondary" />
-      </button>
+      <div ref={menuRef} className="relative border-b border-card-border">
+        <button
+          type="button"
+          onClick={() => setMenuOpen((open) => !open)}
+          aria-expanded={menuOpen}
+          className="flex w-full cursor-pointer items-center gap-3 px-4 py-4 text-left hover:bg-background"
+        >
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent/15 text-sm font-semibold text-accent">
+            {initials}
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-semibold text-primary">
+              {userName}
+            </p>
+            <p className="truncate text-xs text-secondary">{userEmail}</p>
+          </div>
+          <ChevronDown
+            size={16}
+            className={`shrink-0 text-secondary transition-transform ${menuOpen ? "rotate-180" : ""}`}
+          />
+        </button>
+
+        {menuOpen && (
+          <div className="absolute inset-x-3 top-full z-10 mt-1 overflow-hidden rounded-lg border border-card-border bg-card shadow-md">
+            <button
+              type="button"
+              onClick={handleLogout}
+              disabled={isLoggingOut}
+              className="flex w-full cursor-pointer items-center gap-2 px-3 py-2.5 text-left text-sm text-primary transition-colors hover:bg-background disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <LogOut size={16} />
+              {isLoggingOut ? "Logging out…" : "Log out"}
+            </button>
+          </div>
+        )}
+      </div>
 
       <nav className="flex-1 space-y-1 px-3 py-4">
         {NAV_ITEMS.map(({ href, label, icon: Icon }) => {

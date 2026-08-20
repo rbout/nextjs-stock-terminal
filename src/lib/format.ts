@@ -3,6 +3,12 @@ const currencyFormatter = new Intl.NumberFormat("en-US", {
   currency: "USD",
 });
 
+const wholeCurrencyFormatter = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  maximumFractionDigits: 0,
+});
+
 const compactCurrencyFormatter = new Intl.NumberFormat("en-US", {
   style: "currency",
   currency: "USD",
@@ -12,6 +18,10 @@ const compactCurrencyFormatter = new Intl.NumberFormat("en-US", {
 
 export function formatCurrency(value: number): string {
   return currencyFormatter.format(value);
+}
+
+export function formatWholeCurrency(value: number): string {
+  return wholeCurrencyFormatter.format(value);
 }
 
 export function formatCompactCurrency(value: number): string {

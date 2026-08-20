@@ -14,6 +14,7 @@ model User {
   passwordHash String
   createdAt    DateTime  @default(now())
   sessions     Session[]
+  account      Account?
 }
 
 model Session {
@@ -22,4 +23,30 @@ model Session {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   expiresAt DateTime
   createdAt DateTime @default(now())
+}
+
+model Account {
+  id           String        @id @default(cuid())
+  userId       String        @unique
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  cashBalance  Decimal       @default(0) @db.Decimal(14, 2)
+  createdAt    DateTime      @default(now())
+  transactions Transaction[]
+}
+
+enum TransactionType {
+  DEPOSIT
+  BUY
+  SELL
+}
+
+model Transaction {
+  id        String          @id @default(cuid())
+  accountId String
+  account   Account         @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  type      TransactionType
+  amount    Decimal         @db.Decimal(14, 2)
+  createdAt DateTime        @default(now())
+
+  @@index([accountId])
 }

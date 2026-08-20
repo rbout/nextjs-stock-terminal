@@ -37,6 +37,20 @@ export async function deleteSession(token: string) {
   await prisma.session.deleteMany({ where: { id: token } });
 }
 
+// Resolves the session cookie to a userId, validated against the database
+// (not just presence, unlike the proxy's redirect check) — the only trusted
+// source of "who is making this request" for API routes that mutate data.
+export async function getCurrentUserId(): Promise<string | null> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+  if (!token) return null;
+
+  const session = await prisma.session.findUnique({ where: { id: token } });
+  if (!session || session.expiresAt < new Date()) return null;
+
+  return session.userId;
+}
+
 export async function clearSessionCookie() {
   const cookieStore = await cookies();
   cookieStore.delete(SESSION_COOKIE_NAME);

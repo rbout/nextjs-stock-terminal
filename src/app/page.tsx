@@ -1,35 +1,27 @@
-import Card from "@/components/ui/Card";
-import LogoutButton from "@/components/ui/LogoutButton";
+import DashboardOverview from "@/components/dashboard/DashboardOverview";
+import Header from "@/components/dashboard/Header";
 import Sidebar from "@/components/dashboard/Sidebar";
+import { prisma } from "@/lib/prisma";
+import { getCurrentUserId } from "@/lib/session";
 
-export default function HomePage() {
+export default async function HomePage() {
+  const userId = await getCurrentUserId();
+  const account = userId
+    ? await prisma.account.findUnique({ where: { userId } })
+    : null;
+  const cashBalance = Number(account?.cashBalance ?? 0);
+
   return (
     <div className="flex min-h-screen">
       <Sidebar />
 
-      <main className="flex-1 px-6 py-10 md:px-10">
-        <div className="flex items-start justify-between">
-          <div>
-            <h1 className="font-serif text-3xl font-semibold text-primary">
-              Dashboard
-            </h1>
-            <p className="mt-2 text-secondary">
-              Stat cards, watchlist, performance chart, and holdings land
-              here next.
-            </p>
-          </div>
+      <div className="flex flex-1 flex-col">
+        <Header />
 
-          <LogoutButton />
-        </div>
-
-        <Card className="mt-8 p-6">
-          <p className="text-sm text-muted">Design tokens check</p>
-          <p className="mt-1 font-serif text-2xl font-semibold text-primary">
-            $128,430.12
-          </p>
-          <p className="mt-1 text-sm text-positive-strong">+1.37% today</p>
-        </Card>
-      </main>
+        <main className="flex-1 px-6 py-10 md:px-10">
+          <DashboardOverview initialCashBalance={cashBalance} />
+        </main>
+      </div>
     </div>
   );
 }
