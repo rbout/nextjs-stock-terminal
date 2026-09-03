@@ -3,8 +3,9 @@
 A full-stack portfolio project styled as a stock trading terminal. It uses
 live market data, but every trade is simulated — no real money is ever
 involved. Built to demonstrate end-to-end product and engineering work: UI
-design, a real Postgres-backed auth system, and a data layer designed around
-a hard API rate limit.
+design, a real Postgres-backed auth system, simulated buy/sell with
+holdings and daily portfolio performance tracking, and a data layer
+designed around two providers with very different rate limits.
 
 Built by [Robert Boutillier](https://www.linkedin.com/in/robert-boutillier-0aa0ba15b/).
 
@@ -19,14 +20,27 @@ Built by [Robert Boutillier](https://www.linkedin.com/in/robert-boutillier-0aa0b
 - **Database**: Postgres via [Prisma ORM](https://www.prisma.io/)
 - **Animation**: [Motion](https://motion.dev/)
 - **Icons**: [lucide-react](https://lucide.dev/)
-- **Data**: [Alpha Vantage](https://www.alphavantage.co/) free tier
-  (25 req/day, 5/min)
+- **Charts**: hand-rolled SVG (line chart, "nice number" axis scaling) — no
+  charting library
+- **Data**: two providers split by call frequency — see [Data budget](#data-budget)
+  - [Alpha Vantage](https://www.alphavantage.co/) free tier (25 req/day,
+    5/min, shared across all visitors) for low-frequency data: company
+    overview, news, economic indicators, market status
+  - [Finnhub](https://finnhub.io/) free tier (60 req/min, no daily cap) for
+    the high-frequency path: quotes, symbol search, company profile/logo
 
 ## Getting started
 
 \`\`\`bash
 npm install               # also runs `prisma generate` via postinstall
-cp .env.local.example .env.local   # add your Alpha Vantage API key
+\`\`\`
+
+Create a `.env` file in the project root with:
+
+\`\`\`
+ALPHA_VANTAGE_API_KEY=   # free key: https://www.alphavantage.co/support/#api-key
+FINNHUB_API_KEY=         # free key: https://finnhub.io/register
+DATABASE_URL=            # see step 1 below
 \`\`\`
 
 Then set up the database:
@@ -46,13 +60,21 @@ Open [http://localhost:3000](http://localhost:3000).
 \`\`\`
 prisma/
 schema.prisma       # database models
+migrations/          # one folder per migration, applied in order
 src/
 app/                # pages and API routes (Next.js App Router)
+api/               # account, watchlist, trade, portfolio, stocks/search routes
+stock/[symbol]/    # stock detail page
 components/
+dashboard/         # dashboard widgets (stat cards, watchlist, holdings,
+# performance chart, header/search)
+stock/             # stock detail page widgets (header, trade modal,
+# your-position, market news, key stats)
 login/             # components specific to the sign-in/sign-up page
-ui/                # shared primitives used across pages
-lib/                 # server-side helpers (Prisma client, auth, formatting,
-# the Alpha Vantage client)
+ui/                # shared primitives used across pages (Card, Modal, ...)
+lib/                 # server-side helpers: Prisma client, auth/session,
+# formatting, the Alpha Vantage and Finnhub clients,
+# and portfolio math (snapshots, gain/return calcs)
 proxy.ts             # redirects signed-out visitors to /login
 # (Next.js's renamed middleware convention)
 \`\`\`
@@ -69,8 +91,19 @@ design notes.
 
 ## Data budget
 
-Alpha Vantage's free tier is 25 requests/day, 5/minute, shared across all
-visitors — not per-user. All API calls are server-side only and go through
-Next.js's fetch cache (`next: { revalidate }`) with windows tuned per
-endpoint (see `src/lib/alpha-vantage.ts`). Never call these from a client
-component or on every page load.
+Two providers, split by how often each one needs to be called:
+
+- **Alpha Vantage** (`src/lib/alpha-vantage.ts`): 25 requests/day, 5/minute,
+  shared across all visitors — not per-user. Reserved for data that's
+  rarely called and can be cached for a long time (company overview, news,
+  economic indicators, market status).
+- **Finnhub** (`src/lib/finnhub.ts`): 60 requests/minute, no daily cap.
+  Handles the high-frequency path this app actually hammers — quotes for
+  the watchlist/holdings/stock detail, symbol search, company profile —
+  since Alpha Vantage's daily cap can't support per-symbol, per-visitor
+  quote fetching.
+
+All calls are server-side only and go through Next.js's fetch cache
+(`next: { revalidate }`) with windows tuned per endpoint. Never call either
+API from a client component or on every page load — even quotes are cached
+(60s) so N callers watching the same symbol cost one request, not N.

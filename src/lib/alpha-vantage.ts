@@ -9,7 +9,7 @@ function getApiKey(): string {
   const key = process.env.ALPHA_VANTAGE_API_KEY;
   if (!key) {
     throw new Error(
-      "Missing ALPHA_VANTAGE_API_KEY. Copy .env.local.example to .env.local and add your key."
+      "Missing ALPHA_VANTAGE_API_KEY. Add your key to .env."
     );
   }
   return key;
