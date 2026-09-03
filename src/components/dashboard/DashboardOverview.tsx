@@ -4,34 +4,51 @@ import { useState } from "react";
 
 import AddStockModal from "@/components/dashboard/AddStockModal";
 import DepositModal from "@/components/dashboard/DepositModal";
+import Holdings, { type HoldingItem } from "@/components/dashboard/Holdings";
+import PortfolioPerformance from "@/components/dashboard/PortfolioPerformance";
 import StatCards from "@/components/dashboard/StatCards";
 import Watchlist, { type WatchlistItem } from "@/components/dashboard/Watchlist";
+import type { PortfolioHistoryPoint, PortfolioPerformanceSummary } from "@/lib/portfolio";
 
 type DashboardOverviewProps = {
   initialCashBalance: number;
+  initialPortfolioValue: number;
   initialWatchlistItems: WatchlistItem[];
+  initialPortfolioHistory: PortfolioHistoryPoint[];
+  performanceSummary: PortfolioPerformanceSummary;
+  holdings: HoldingItem[];
 };
 
-export default function DashboardOverview({initialCashBalance, initialWatchlistItems}: DashboardOverviewProps) {
+export default function DashboardOverview({initialCashBalance, initialPortfolioValue, initialWatchlistItems, initialPortfolioHistory, performanceSummary, holdings}: DashboardOverviewProps) {
   const [isDepositModalOpen, setIsDepositModalOpen] = useState(false);
   const [isAddStockModalOpen, setIsAddStockModalOpen] = useState(false);
   const [cashBalance, setCashBalance] = useState(initialCashBalance);
   const [watchlistItems, setWatchlistItems] = useState(initialWatchlistItems);
+  // Tracked separately so a deposit can update portfolioValue via cashBalance alone, no server round trip.
+  const [holdingsValue] = useState(initialPortfolioValue - initialCashBalance);
+  const portfolioValue = cashBalance + holdingsValue;
 
   return (
     <>
-      {/* Portfolio value = cash until buy/sell exists. */}
       <StatCards
-        portfolioValue={cashBalance}
+        portfolioValue={portfolioValue}
         buyingPower={cashBalance}
+        todaysChangeAmount={performanceSummary.todaysChangeAmount}
+        todaysChangePercent={performanceSummary.todaysChangePercent}
+        yearToDateChangePercent={performanceSummary.yearToDateChangePercent}
         onDepositClick={() => setIsDepositModalOpen(true)}
       />
 
-      <div className="mt-6">
+      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[auto_1fr]">
         <Watchlist
           items={watchlistItems}
           onAddStock={() => setIsAddStockModalOpen(true)}
         />
+        <PortfolioPerformance initialData={initialPortfolioHistory} />
+      </div>
+
+      <div className="mt-6">
+        <Holdings items={holdings} />
       </div>
 
       <DepositModal

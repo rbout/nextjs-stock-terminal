@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { prisma } from "@/lib/prisma";
+import { upsertTodaysSnapshot } from "@/lib/portfolio";
 import { getCurrentUserId } from "@/lib/session";
 
 const depositSchema = z.object({
@@ -34,7 +35,7 @@ export async function POST(request: Request) {
     );
   }
 
-  // Normalize to cents server-side — never trust the client's float formatting for money.
+  // Normalize to cents server-side: never trust the client's float formatting for money.
   const amount = parsed.data.amount.toFixed(2);
 
   const account = await prisma.$transaction(async (tx) => {
@@ -50,6 +51,8 @@ export async function POST(request: Request) {
 
     return account;
   });
+
+  await upsertTodaysSnapshot(account.id);
 
   return NextResponse.json(
     { cashBalance: account.cashBalance.toString() },

@@ -27,12 +27,14 @@ model Session {
 }
 
 model Account {
-  id           String        @id @default(cuid())
-  userId       String        @unique
-  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  cashBalance  Decimal       @default(0) @db.Decimal(14, 2)
-  createdAt    DateTime      @default(now())
+  id           String              @id @default(cuid())
+  userId       String              @unique
+  user         User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  cashBalance  Decimal             @default(0) @db.Decimal(14, 2)
+  createdAt    DateTime            @default(now())
   transactions Transaction[]
+  snapshots    PortfolioSnapshot[]
+  holdings     Holding[]
 }
 
 enum TransactionType {
@@ -42,14 +44,41 @@ enum TransactionType {
 }
 
 model Transaction {
-  id        String          @id @default(cuid())
-  accountId String
-  account   Account         @relation(fields: [accountId], references: [id], onDelete: Cascade)
-  type      TransactionType
-  amount    Decimal         @db.Decimal(14, 2)
-  createdAt DateTime        @default(now())
+  id            String          @id @default(cuid())
+  accountId     String
+  account       Account         @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  type          TransactionType
+  amount        Decimal         @db.Decimal(14, 2)
+  symbol        String?
+  quantity      Int?
+  pricePerShare Decimal?        @db.Decimal(14, 4)
+  createdAt     DateTime        @default(now())
 
   @@index([accountId])
+}
+
+model Holding {
+  id        String   @id @default(cuid())
+  accountId String
+  account   Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  symbol    String
+  quantity  Int
+  avgCost   Decimal  @db.Decimal(14, 4)
+  updatedAt DateTime @updatedAt
+
+  @@unique([accountId, symbol])
+}
+
+model PortfolioSnapshot {
+  id               String   @id @default(cuid())
+  accountId        String
+  account          Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  date             DateTime @db.Date
+  totalValue       Decimal  @db.Decimal(14, 2)
+  netContributions Decimal  @db.Decimal(14, 2)
+  createdAt        DateTime @default(now())
+
+  @@unique([accountId, date])
 }
 
 model WatchlistItem {

@@ -1,6 +1,6 @@
 const BASE_URL = "https://finnhub.io/api/v1";
 
-// Free tier: 60 req/min, no daily cap — used for quotes, unlike Alpha Vantage.
+// Free tier: 60 req/min, no daily cap, used for quotes unlike Alpha Vantage.
 function getApiKey(): string {
   const key = process.env.FINNHUB_API_KEY;
   if (!key) {
@@ -69,4 +69,74 @@ export async function getQuotes(symbols: string[]): Promise<Map<string, Quote>> 
   });
 
   return quotes;
+}
+
+type FinnhubProfileResponse = {
+  name?: string;
+  ticker?: string;
+  exchange?: string;
+  logo?: string;
+};
+
+export type CompanyProfile = {
+  name: string;
+  exchange: string | null;
+  logoUrl: string | null;
+};
+
+// Name/exchange/logo rarely change, so this is cached far longer than a quote.
+export async function getCompanyProfile(symbol: string): Promise<CompanyProfile | null> {
+  const apiKey = getApiKey();
+  const url = new URL(`${BASE_URL}/stock/profile2`);
+  url.searchParams.set("symbol", symbol);
+  url.searchParams.set("token", apiKey);
+
+  const res = await fetch(url.toString(), {
+    next: { revalidate: 86_400 },
+  });
+
+  if (!res.ok) {
+    throw new Error(`Finnhub request failed: ${res.status}`);
+  }
+
+  const data = (await res.json()) as FinnhubProfileResponse;
+  if (!data.name) return null;
+
+  return {
+    name: data.name,
+    exchange: data.exchange ?? null,
+    logoUrl: data.logo || null,
+  };
+}
+
+type FinnhubSearchResponse = {
+  result: { symbol: string; displaySymbol: string; description: string }[];
+};
+
+export type SymbolSearchResult = {
+  symbol: string;
+  name: string;
+};
+
+// Symbols with a "." (foreign listings, share classes) are filtered out: plain US tickers only.
+export async function searchSymbols(query: string): Promise<SymbolSearchResult[]> {
+  const apiKey = getApiKey();
+  const url = new URL(`${BASE_URL}/search`);
+  url.searchParams.set("q", query);
+  url.searchParams.set("token", apiKey);
+
+  const res = await fetch(url.toString(), {
+    next: { revalidate: 3600 },
+  });
+
+  if (!res.ok) {
+    throw new Error(`Finnhub request failed: ${res.status}`);
+  }
+
+  const data = (await res.json()) as FinnhubSearchResponse;
+
+  return data.result
+    .filter((item) => !item.displaySymbol.includes("."))
+    .slice(0, 8)
+    .map((item) => ({ symbol: item.displaySymbol, name: item.description }));
 }
