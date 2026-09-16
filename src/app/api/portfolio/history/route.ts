@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { prisma } from "@/lib/prisma";
-import { getPortfolioHistory, PORTFOLIO_RANGES } from "@/lib/portfolio";
+import { getEarliestSnapshotDate, getPortfolioHistory, PORTFOLIO_RANGES } from "@/lib/portfolio";
 import { getCurrentUserId } from "@/lib/session";
 
 const querySchema = z.object({
@@ -28,10 +28,13 @@ export async function GET(request: Request) {
 
   const account = await prisma.account.findUnique({ where: { userId } });
   if (!account) {
-    return NextResponse.json({ points: [] });
+    return NextResponse.json({ points: [], earliestDate: null });
   }
 
-  const points = await getPortfolioHistory(account.id, parsed.data.range);
+  const [points, earliestDate] = await Promise.all([
+    getPortfolioHistory(account.id, parsed.data.range),
+    getEarliestSnapshotDate(account.id),
+  ]);
 
-  return NextResponse.json({ points });
+  return NextResponse.json({ points, earliestDate });
 }

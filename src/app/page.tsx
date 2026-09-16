@@ -4,6 +4,7 @@ import Sidebar from "@/components/dashboard/Sidebar";
 import { prisma } from "@/lib/prisma";
 import {
   ensureTodaysSnapshot,
+  getEarliestSnapshotDate,
   getHoldingsWithQuotes,
   getPortfolioHistory,
   getPortfolioPerformanceSummary,
@@ -26,6 +27,7 @@ export default async function HomePage() {
   let holdings: Awaited<ReturnType<typeof getHoldingsWithQuotes>> = [];
   let portfolioHistory: PortfolioHistoryPoint[] = [];
   let performanceSummary: PortfolioPerformanceSummary = {};
+  let earliestSnapshotDate: string | null = null;
   if (account) {
     [portfolioValue, holdings] = await Promise.all([
       ensureTodaysSnapshot(account.id),
@@ -33,9 +35,10 @@ export default async function HomePage() {
     ]);
     // Only show the chart/performance stats once there's an actual trade.
     if (await hasTraded(account.id)) {
-      [portfolioHistory, performanceSummary] = await Promise.all([
+      [portfolioHistory, performanceSummary, earliestSnapshotDate] = await Promise.all([
         getPortfolioHistory(account.id, "1Y"),
         getPortfolioPerformanceSummary(account.id),
+        getEarliestSnapshotDate(account.id),
       ]);
     }
   }
@@ -53,6 +56,7 @@ export default async function HomePage() {
             initialPortfolioValue={portfolioValue}
             initialWatchlistItems={watchlistItems}
             initialPortfolioHistory={portfolioHistory}
+            initialEarliestSnapshotDate={earliestSnapshotDate}
             performanceSummary={performanceSummary}
             holdings={holdings}
           />

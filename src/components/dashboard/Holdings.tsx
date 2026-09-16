@@ -45,7 +45,7 @@ export default function Holdings({items = []}: HoldingsProps) {
         <div className="mt-4 overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead>
-              <tr className="text-secondary">
+              <tr className="border-b border-card-border text-secondary">
                 <th className="px-4 py-2 font-medium">symbol</th>
                 <th className="px-4 py-2 font-medium">qty</th>
                 <th className="px-4 py-2 font-medium">avg cost</th>

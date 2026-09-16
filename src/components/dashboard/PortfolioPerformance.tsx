@@ -5,22 +5,29 @@ import { useState } from "react";
 import Card from "@/components/ui/Card";
 import PortfolioChart from "@/components/dashboard/PortfolioChart";
 import type { PortfolioHistoryPoint } from "@/lib/portfolio";
-import { PORTFOLIO_RANGES, type PortfolioRange } from "@/lib/portfolio-range";
+import { getDefaultRange, isRangeRedundant, PORTFOLIO_RANGES, type PortfolioRange } from "@/lib/portfolio-range";
 
 type PortfolioPerformanceProps = {
   initialData?: PortfolioHistoryPoint[];
-  initialRange?: PortfolioRange;
+  initialEarliestSnapshotDate?: string | null;
   onMakeTrade?: () => void;
 };
 
 export default function PortfolioPerformance({
   initialData = [],
-  initialRange = "1Y",
+  initialEarliestSnapshotDate = null,
   onMakeTrade,
 }: PortfolioPerformanceProps) {
-  const [selectedRange, setSelectedRange] = useState<PortfolioRange>(initialRange);
+  const [earliestDate] = useState(
+    initialEarliestSnapshotDate ? new Date(initialEarliestSnapshotDate) : null
+  );
+  const [selectedRange, setSelectedRange] = useState<PortfolioRange>(() =>
+    getDefaultRange(earliestDate)
+  );
   const [points, setPoints] = useState(initialData);
   const [isLoading, setIsLoading] = useState(false);
+
+  const selectedRangeIsRedundant = isRangeRedundant(selectedRange, earliestDate);
 
   async function handleRangeChange(range: PortfolioRange) {
     if (range === selectedRange) return;
@@ -45,21 +52,25 @@ export default function PortfolioPerformance({
         </h2>
 
         <div className="flex items-center gap-1 text-sm text-muted">
-          {PORTFOLIO_RANGES.map((range) => (
-            <button
-              key={range}
-              type="button"
-              onClick={() => handleRangeChange(range)}
-              disabled={points.length === 0 || isLoading}
-              className={`cursor-pointer rounded-md px-2 py-1 font-medium transition-colors disabled:cursor-not-allowed ${
-                points.length > 0 && selectedRange === range
-                  ? "bg-accent text-background"
-                  : "hover:text-primary disabled:hover:text-muted"
-              }`}
-            >
-              {range}
-            </button>
-          ))}
+          {PORTFOLIO_RANGES.map((range) => {
+            const redundant = isRangeRedundant(range, earliestDate);
+            return (
+              <button
+                key={range}
+                type="button"
+                onClick={() => handleRangeChange(range)}
+                disabled={points.length === 0 || isLoading || redundant}
+                title={redundant ? "Not enough history yet for this range" : undefined}
+                className={`cursor-pointer rounded-md px-2 py-1 font-medium transition-colors disabled:cursor-not-allowed ${
+                  points.length > 0 && selectedRange === range
+                    ? "bg-accent text-background"
+                    : "hover:text-primary disabled:hover:text-muted"
+                }`}
+              >
+                {range}
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -92,11 +103,18 @@ export default function PortfolioPerformance({
           </button>
         </div>
       ) : (
-        <div className="mt-6 flex flex-1 items-center">
-          <PortfolioChart
-            data={points.map((point) => ({ date: point.date, value: point.totalValue }))}
-          />
-        </div>
+        <>
+          <div className="mt-6 flex flex-1 items-center">
+            <PortfolioChart
+              data={points.map((point) => ({ date: point.date, value: point.totalValue }))}
+            />
+          </div>
+          {selectedRangeIsRedundant && (
+            <p className="mt-2 text-center text-xs text-muted">
+              Showing all available history
+            </p>
+          )}
+        </>
       )}
     </Card>
   );

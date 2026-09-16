@@ -1,6 +1,6 @@
 import { getQuotes } from "@/lib/finnhub";
 import { prisma } from "@/lib/prisma";
-import { PORTFOLIO_RANGES, type PortfolioRange } from "@/lib/portfolio-range";
+import { cutoffDateForRange, PORTFOLIO_RANGES, type PortfolioRange } from "@/lib/portfolio-range";
 
 export { PORTFOLIO_RANGES, type PortfolioRange };
 
@@ -101,18 +101,12 @@ export async function ensureTodaysSnapshot(accountId: string): Promise<number> {
   return upsertTodaysSnapshot(accountId);
 }
 
-function cutoffDateForRange(range: PortfolioRange): Date | null {
-  const now = new Date();
-  switch (range) {
-    case "1M":
-      return new Date(now.getFullYear(), now.getMonth() - 1, now.getDate());
-    case "3M":
-      return new Date(now.getFullYear(), now.getMonth() - 3, now.getDate());
-    case "1Y":
-      return new Date(now.getFullYear() - 1, now.getMonth(), now.getDate());
-    case "All":
-      return null;
-  }
+export async function getEarliestSnapshotDate(accountId: string): Promise<string | null> {
+  const earliest = await prisma.portfolioSnapshot.findFirst({
+    where: { accountId },
+    orderBy: { date: "asc" },
+  });
+  return earliest ? earliest.date.toISOString() : null;
 }
 
 export async function getPortfolioHistory(

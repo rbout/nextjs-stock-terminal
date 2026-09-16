@@ -15,11 +15,12 @@ type DashboardOverviewProps = {
   initialPortfolioValue: number;
   initialWatchlistItems: WatchlistItem[];
   initialPortfolioHistory: PortfolioHistoryPoint[];
+  initialEarliestSnapshotDate: string | null;
   performanceSummary: PortfolioPerformanceSummary;
   holdings: HoldingItem[];
 };
 
-export default function DashboardOverview({initialCashBalance, initialPortfolioValue, initialWatchlistItems, initialPortfolioHistory, performanceSummary, holdings}: DashboardOverviewProps) {
+export default function DashboardOverview({initialCashBalance, initialPortfolioValue, initialWatchlistItems, initialPortfolioHistory, initialEarliestSnapshotDate, performanceSummary, holdings}: DashboardOverviewProps) {
   const [isDepositModalOpen, setIsDepositModalOpen] = useState(false);
   const [isAddStockModalOpen, setIsAddStockModalOpen] = useState(false);
   const [cashBalance, setCashBalance] = useState(initialCashBalance);
@@ -44,7 +45,10 @@ export default function DashboardOverview({initialCashBalance, initialPortfolioV
           items={watchlistItems}
           onAddStock={() => setIsAddStockModalOpen(true)}
         />
-        <PortfolioPerformance initialData={initialPortfolioHistory} />
+        <PortfolioPerformance
+          initialData={initialPortfolioHistory}
+          initialEarliestSnapshotDate={initialEarliestSnapshotDate}
+        />
       </div>
 
       <div className="mt-6">
