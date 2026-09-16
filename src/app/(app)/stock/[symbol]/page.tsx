@@ -1,5 +1,3 @@
-import Header from "@/components/dashboard/Header";
-import Sidebar from "@/components/dashboard/Sidebar";
 import KeyStats from "@/components/stock/KeyStats";
 import MarketNews, { type NewsItem } from "@/components/stock/MarketNews";
 import StockHeader from "@/components/stock/StockHeader";
@@ -37,17 +35,11 @@ export default async function StockDetailPage({params}: StockDetailPageProps) {
 
   if (!quote) {
     return (
-      <div className="flex min-h-screen">
-        <Sidebar />
-        <div className="flex flex-1 flex-col">
-          <Header />
-          <main className="flex-1 px-6 py-10 md:px-10">
-            <p className="text-secondary">
-              &ldquo;{symbol}&rdquo; isn&apos;t a recognized ticker symbol.
-            </p>
-          </main>
-        </div>
-      </div>
+      <main className="flex-1 px-6 py-10 md:px-10">
+        <p className="text-secondary">
+          &ldquo;{symbol}&rdquo; isn&apos;t a recognized ticker symbol.
+        </p>
+      </main>
     );
   }
 
@@ -61,36 +53,28 @@ export default async function StockDetailPage({params}: StockDetailPageProps) {
     : null;
 
   return (
-    <div className="flex min-h-screen">
-      <Sidebar />
+    <main className="flex-1 px-6 py-10 md:px-10">
+      <StockHeader
+        symbol={symbol}
+        companyName={profile?.name ?? symbol}
+        exchange={profile?.exchange ?? null}
+        logoUrl={profile?.logoUrl ?? null}
+        price={quote.price}
+        change={quote.change}
+        changePercent={quote.changePercent}
+        initialIsWatchlisted={watchlistItem !== null}
+        sharesOwned={holding?.quantity ?? 0}
+        buyingPower={Number(account?.cashBalance ?? 0)}
+      />
 
-      <div className="flex flex-1 flex-col">
-        <Header />
+      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <MarketNews items={MOCK_NEWS} />
 
-        <main className="flex-1 px-6 py-10 md:px-10">
-          <StockHeader
-            symbol={symbol}
-            companyName={profile?.name ?? symbol}
-            exchange={profile?.exchange ?? null}
-            logoUrl={profile?.logoUrl ?? null}
-            price={quote.price}
-            change={quote.change}
-            changePercent={quote.changePercent}
-            initialIsWatchlisted={watchlistItem !== null}
-            sharesOwned={holding?.quantity ?? 0}
-            buyingPower={Number(account?.cashBalance ?? 0)}
-          />
-
-          <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <MarketNews items={MOCK_NEWS} />
-
-            <div className="space-y-6">
-              <YourPosition symbol={symbol} position={position} />
-              <KeyStats />
-            </div>
-          </div>
-        </main>
+        <div className="space-y-6">
+          <YourPosition symbol={symbol} position={position} />
+          <KeyStats />
+        </div>
       </div>
-    </div>
+    </main>
   );
 }

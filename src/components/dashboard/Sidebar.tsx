@@ -1,9 +1,11 @@
 "use client";
 
-import { Briefcase, ChevronDown, Home, LineChart, LogOut, PanelLeftClose } from "lucide-react";
+import { Briefcase, ChevronDown, Home, LineChart, LogOut, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType } from "react";
+
+import { SIDEBAR_COLLAPSED_COOKIE } from "@/lib/sidebar";
 
 type NavItem = {
   href: string;
@@ -18,16 +20,19 @@ const NAV_ITEMS: NavItem[] = [
 ];
 
 type SidebarProps = {
+  initialCollapsed: boolean;
   userName?: string;
   userEmail?: string;
 };
 
-export default function Sidebar({userName = "Sophie Bennett", userEmail = "sophie.bennett@gmail.com"}: SidebarProps) {
+export default function Sidebar({initialCollapsed, userName = "Sophie Bennett", userEmail = "sophie.bennett@gmail.com"}: SidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  // Seeded from a cookie read server-side, so first paint is already correct.
+  const [isCollapsed, setIsCollapsed] = useState(initialCollapsed);
 
   const initials = userName
     .split(" ")
@@ -49,6 +54,14 @@ export default function Sidebar({userName = "Sophie Bennett", userEmail = "sophi
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [menuOpen]);
 
+  function toggleCollapsed() {
+    const next = !isCollapsed;
+    setIsCollapsed(next);
+    // 1 year, matches a typical "remember my UI preference" lifetime.
+    document.cookie = `${SIDEBAR_COLLAPSED_COOKIE}=${next}; path=/; max-age=31536000; SameSite=Lax`;
+    setMenuOpen(false);
+  }
+
   async function handleLogout() {
     setIsLoggingOut(true);
     try {
@@ -60,31 +73,47 @@ export default function Sidebar({userName = "Sophie Bennett", userEmail = "sophi
   }
 
   return (
-    <aside className="flex w-52 shrink-0 flex-col border-r border-card-border bg-card">
+    <aside
+      className={`flex shrink-0 flex-col border-r border-card-border bg-card transition-[width] duration-200 ${
+        isCollapsed ? "w-16" : "w-52"
+      }`}
+    >
       <div ref={menuRef} className="relative border-b border-card-border">
         <button
           type="button"
           onClick={() => setMenuOpen((open) => !open)}
           aria-expanded={menuOpen}
+          aria-label="Account menu"
+          title={isCollapsed ? userName : undefined}
           className="flex w-full cursor-pointer items-center gap-3 px-4 py-4 text-left hover:bg-background"
         >
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent/15 text-sm font-semibold text-accent">
             {initials}
           </div>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold text-primary">
-              {userName}
-            </p>
-            <p className="truncate text-xs text-secondary">{userEmail}</p>
+          <div
+            className={`flex min-w-0 flex-1 items-center gap-2 overflow-hidden transition-all duration-200 ${
+              isCollapsed ? "max-w-0 opacity-0" : "max-w-[180px] opacity-100 delay-100"
+            }`}
+          >
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-semibold text-primary">
+                {userName}
+              </p>
+              <p className="truncate text-xs text-secondary">{userEmail}</p>
+            </div>
+            <ChevronDown
+              size={16}
+              className={`shrink-0 text-secondary transition-transform ${menuOpen ? "rotate-180" : ""}`}
+            />
           </div>
-          <ChevronDown
-            size={16}
-            className={`shrink-0 text-secondary transition-transform ${menuOpen ? "rotate-180" : ""}`}
-          />
         </button>
 
         {menuOpen && (
-          <div className="absolute inset-x-3 top-full z-10 mt-1 overflow-hidden rounded-lg border border-card-border bg-card shadow-md">
+          <div
+            className={`absolute top-full z-10 mt-1 overflow-hidden rounded-lg border border-card-border bg-card shadow-md ${
+              isCollapsed ? "left-full ml-2 w-40" : "inset-x-3"
+            }`}
+          >
             <button
               type="button"
               onClick={handleLogout}
@@ -105,26 +134,41 @@ export default function Sidebar({userName = "Sophie Bennett", userEmail = "sophi
             <Link
               key={href}
               href={href}
+              title={isCollapsed ? label : undefined}
               className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors ${
                 isActive
                   ? "bg-accent/15 font-medium text-accent"
                   : "text-secondary hover:bg-card hover:text-primary"
               }`}
             >
-              <Icon size={16} />
-              {label}
+              <Icon size={16} className="shrink-0" />
+              <span
+                className={`overflow-hidden whitespace-nowrap transition-all duration-200 ${
+                  isCollapsed ? "max-w-0 opacity-0" : "max-w-[120px] opacity-100 delay-100"
+                }`}
+              >
+                {label}
+              </span>
             </Link>
           );
         })}
       </nav>
 
-      {/* Doesn't actually collapse the sidebar yet — visual only for now. */}
       <button
         type="button"
+        onClick={toggleCollapsed}
+        title={isCollapsed ? "Expand" : undefined}
+        aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
         className="flex cursor-pointer items-center gap-2 border-t border-card-border px-4 py-4 text-sm text-secondary transition-colors hover:text-primary"
       >
-        <PanelLeftClose size={16} />
-        collapse
+        {isCollapsed ? <PanelLeftOpen size={16} className="shrink-0" /> : <PanelLeftClose size={16} className="shrink-0" />}
+        <span
+          className={`overflow-hidden whitespace-nowrap transition-all duration-200 ${
+            isCollapsed ? "max-w-0 opacity-0" : "max-w-[100px] opacity-100 delay-100"
+          }`}
+        >
+          collapse
+        </span>
       </button>
     </aside>
   );

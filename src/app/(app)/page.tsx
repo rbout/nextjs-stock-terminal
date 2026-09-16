@@ -1,6 +1,4 @@
 import DashboardOverview from "@/components/dashboard/DashboardOverview";
-import Header from "@/components/dashboard/Header";
-import Sidebar from "@/components/dashboard/Sidebar";
 import { prisma } from "@/lib/prisma";
 import {
   ensureTodaysSnapshot,
@@ -44,24 +42,16 @@ export default async function HomePage() {
   }
 
   return (
-    <div className="flex min-h-screen">
-      <Sidebar />
-
-      <div className="flex flex-1 flex-col">
-        <Header />
-
-        <main className="flex-1 px-6 py-10 md:px-10">
-          <DashboardOverview
-            initialCashBalance={cashBalance}
-            initialPortfolioValue={portfolioValue}
-            initialWatchlistItems={watchlistItems}
-            initialPortfolioHistory={portfolioHistory}
-            initialEarliestSnapshotDate={earliestSnapshotDate}
-            performanceSummary={performanceSummary}
-            holdings={holdings}
-          />
-        </main>
-      </div>
-    </div>
+    <main className="flex-1 px-6 py-10 md:px-10">
+      <DashboardOverview
+        initialCashBalance={cashBalance}
+        initialPortfolioValue={portfolioValue}
+        initialWatchlistItems={watchlistItems}
+        initialPortfolioHistory={portfolioHistory}
+        initialEarliestSnapshotDate={earliestSnapshotDate}
+        performanceSummary={performanceSummary}
+        holdings={holdings}
+      />
+    </main>
   );
 }
