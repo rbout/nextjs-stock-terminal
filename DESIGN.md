@@ -125,7 +125,9 @@ enough that it's felt more than seen.
   price), then a grid of open, previous close, market cap, 10-day average
   volume, P/E, dividend yield. Missing values show "—"; missing ranges are
   left out
-- About/company overview blurb + sector/industry/employee count
+- About card, under the news: Wikipedia intro with credit, then industry,
+  employees (with year, hidden if over 5 years old), listing date, website.
+  Facts only without a Wikipedia match; hidden if there's nothing to show
 - Ticker-specific news with bullish/bearish sentiment tags
 - "Your position" widget: shares owned, avg cost/share, market value, total
   P/L ($ and %) — own empty state when the user owns 0 shares

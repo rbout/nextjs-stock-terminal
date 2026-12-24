@@ -81,10 +81,6 @@ export function getNewsSentiment({ tickers, topics }: NewsSentimentOptions = {})
   return callAlphaVantage(params, 900);
 }
 
-export function getCompanyOverview(symbol: string) {
-  return callAlphaVantage({ function: "OVERVIEW", symbol }, 86400);
-}
-
 export type EconomicIndicatorFunction =
   | "CPI"
   | "UNEMPLOYMENT"

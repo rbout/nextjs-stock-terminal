@@ -89,12 +89,18 @@ type FinnhubProfileResponse = {
   ticker?: string;
   exchange?: string;
   logo?: string;
+  finnhubIndustry?: string;
+  ipo?: string;
+  weburl?: string;
 };
 
 export type CompanyProfile = {
   name: string;
   exchange: string | null;
   logoUrl: string | null;
+  industry: string | null;
+  listedOn: string | null; // YYYY-MM-DD
+  websiteUrl: string | null;
 };
 
 // Name/exchange/logo rarely change, so this is cached far longer than a quote.
@@ -119,6 +125,9 @@ export async function getCompanyProfile(symbol: string): Promise<CompanyProfile 
     name: data.name,
     exchange: data.exchange ?? null,
     logoUrl: data.logo || null,
+    industry: data.finnhubIndustry && data.finnhubIndustry !== "N/A" ? data.finnhubIndustry : null,
+    listedOn: /^\d{4}-\d{2}-\d{2}$/.test(data.ipo ?? "") ? data.ipo! : null,
+    websiteUrl: data.weburl && /^https?:\/\//.test(data.weburl) ? data.weburl : null,
   };
 }
 
