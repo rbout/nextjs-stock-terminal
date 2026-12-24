@@ -90,3 +90,19 @@ model WatchlistItem {
 
   @@unique([userId, symbol])
 }
+
+enum PriceInterval {
+  DAILY
+  WEEKLY
+}
+
+// Shared by all users. Saved because Alpha Vantage only allows 25 requests a day.
+model PriceHistory {
+  symbol    String
+  interval  PriceInterval
+  // [{ date: "YYYY-MM-DD", close: number }], oldest first.
+  points    Json
+  fetchedAt DateTime
+
+  @@id([symbol, interval])
+}

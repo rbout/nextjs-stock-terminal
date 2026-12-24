@@ -118,11 +118,16 @@ enough that it's felt more than seen.
   Buy / Sell buttons
 - Sell button disabled when the user owns 0 shares — grayed out (not
   hidden), tooltip on hover, tap-to-reveal equivalent needed for mobile
-- Price chart with time-range toggle + "Delayed 15 min" label directly on
-  the chart
-- Key stats card: open, prev close, day range, 52w range, volume, market
-  cap, P/E, dividend yield
-- About/company overview blurb + sector/industry/employee count
+- Price chart: full width under the header, gold line, 1M/3M/1Y toggle
+  (defaults to 3M), change over the range, price and date on hover. Daily
+  closes for 1M/3M, weekly for 1Y, ending at the current price
+- Key stats card: day and 52-week range bars (low to high, dot at the current
+  price), then a grid of open, previous close, market cap, 10-day average
+  volume, P/E, dividend yield. Missing values show "—"; missing ranges are
+  left out
+- About card, under the news: Wikipedia intro with credit, then industry,
+  employees (with year, hidden if over 5 years old), listing date, website.
+  Facts only without a Wikipedia match; hidden if there's nothing to show
 - Ticker-specific news with bullish/bearish sentiment tags
 - "Your position" widget: shares owned, avg cost/share, market value, total
   P/L ($ and %) — own empty state when the user owns 0 shares

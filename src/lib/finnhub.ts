@@ -27,6 +27,12 @@ export type Quote = {
   price: number;
   change: number;
   changePercent: number;
+  // Null when Finnhub reports 0, i.e. no trades yet.
+  open: number | null;
+  dayHigh: number | null;
+  dayLow: number | null;
+  previousClose: number | null;
+  tradedAt: Date;
 };
 
 // All-zeros is Finnhub's response for an unrecognized symbol.
@@ -56,6 +62,11 @@ export async function getQuote(symbol: string): Promise<Quote | null> {
     price: data.c,
     change: data.d ?? 0,
     changePercent: data.dp ?? 0,
+    open: data.o || null,
+    dayHigh: data.h || null,
+    dayLow: data.l || null,
+    previousClose: data.pc || null,
+    tradedAt: data.t ? new Date(data.t * 1000) : new Date(),
   };
 }
 
@@ -78,12 +89,18 @@ type FinnhubProfileResponse = {
   ticker?: string;
   exchange?: string;
   logo?: string;
+  finnhubIndustry?: string;
+  ipo?: string;
+  weburl?: string;
 };
 
 export type CompanyProfile = {
   name: string;
   exchange: string | null;
   logoUrl: string | null;
+  industry: string | null;
+  listedOn: string | null; // YYYY-MM-DD
+  websiteUrl: string | null;
 };
 
 // Name/exchange/logo rarely change, so this is cached far longer than a quote.
@@ -108,6 +125,54 @@ export async function getCompanyProfile(symbol: string): Promise<CompanyProfile 
     name: data.name,
     exchange: data.exchange ?? null,
     logoUrl: data.logo || null,
+    industry: data.finnhubIndustry && data.finnhubIndustry !== "N/A" ? data.finnhubIndustry : null,
+    listedOn: /^\d{4}-\d{2}-\d{2}$/.test(data.ipo ?? "") ? data.ipo! : null,
+    websiteUrl: data.weburl && /^https?:\/\//.test(data.weburl) ? data.weburl : null,
+  };
+}
+
+type FinnhubMetricResponse = {
+  metric?: Record<string, number | string | null | undefined>;
+};
+
+export type KeyMetrics = {
+  yearHigh: number | null;
+  yearLow: number | null;
+  averageVolume: number | null;
+  marketCap: number | null;
+  peRatio: number | null;
+  dividendYieldPercent: number | null;
+};
+
+export async function getKeyMetrics(symbol: string): Promise<KeyMetrics> {
+  const apiKey = getApiKey();
+  const url = new URL(`${BASE_URL}/stock/metric`);
+  url.searchParams.set("symbol", symbol);
+  url.searchParams.set("metric", "all");
+  url.searchParams.set("token", apiKey);
+
+  const res = await fetch(url.toString(), {
+    next: { revalidate: 3600 },
+  });
+
+  if (!res.ok) {
+    throw new Error(`Finnhub request failed: ${res.status}`);
+  }
+
+  const { metric = {} } = (await res.json()) as FinnhubMetricResponse;
+  // `scale` because Finnhub reports volume and market cap in millions.
+  const read = (key: string, scale = 1) => {
+    const value = metric[key];
+    return typeof value === "number" ? value * scale : null;
+  };
+
+  return {
+    yearHigh: read("52WeekHigh"),
+    yearLow: read("52WeekLow"),
+    averageVolume: read("10DayAverageTradingVolume", 1_000_000),
+    marketCap: read("marketCapitalization", 1_000_000),
+    peRatio: read("peTTM"),
+    dividendYieldPercent: read("currentDividendYieldTTM"),
   };
 }
 
@@ -138,8 +203,70 @@ export async function searchSymbols(query: string): Promise<SymbolSearchResult[]
 
   const data = (await res.json()) as FinnhubSearchResponse;
 
+  // Finnhub can list a symbol twice under slightly different names.
+  const seen = new Set<string>();
   return data.result
-    .filter((item) => SYMBOL_PATTERN.test(item.displaySymbol))
+    .filter(({ displaySymbol }) => {
+      if (!SYMBOL_PATTERN.test(displaySymbol) || seen.has(displaySymbol)) return false;
+      seen.add(displaySymbol);
+      return true;
+    })
     .slice(0, 8)
     .map((item) => ({ symbol: item.displaySymbol, name: item.description }));
+}
+
+type FinnhubNewsResponse = {
+  id: number;
+  datetime: number; // unix seconds
+  headline: string;
+  source: string;
+  url: string;
+}[];
+
+export type NewsItem = {
+  id: number;
+  headline: string;
+  source: string;
+  url: string;
+  publishedAt: Date;
+};
+
+const NEWS_WINDOW_DAYS = 7;
+
+function toDateParam(date: Date): string {
+  return date.toISOString().slice(0, 10);
+}
+
+// Newest first.
+export async function getCompanyNews(symbol: string, limit = 5): Promise<NewsItem[]> {
+  const apiKey = getApiKey();
+  const now = new Date();
+  const from = new Date(now.getTime() - NEWS_WINDOW_DAYS * 86_400_000);
+  const url = new URL(`${BASE_URL}/company-news`);
+  url.searchParams.set("symbol", symbol);
+  url.searchParams.set("from", toDateParam(from));
+  url.searchParams.set("to", toDateParam(now));
+  url.searchParams.set("token", apiKey);
+
+  const res = await fetch(url.toString(), {
+    next: { revalidate: 900 },
+  });
+
+  if (!res.ok) {
+    throw new Error(`Finnhub request failed: ${res.status}`);
+  }
+
+  const data = (await res.json()) as FinnhubNewsResponse;
+
+  return data
+    .filter((item) => item.headline && /^https?:\/\//.test(item.url))
+    .sort((a, b) => b.datetime - a.datetime)
+    .slice(0, limit)
+    .map((item) => ({
+      id: item.id,
+      headline: item.headline,
+      source: item.source,
+      url: item.url,
+      publishedAt: new Date(item.datetime * 1000),
+    }));
 }

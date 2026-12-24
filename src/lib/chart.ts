@@ -28,7 +28,9 @@ export type NiceScale = {
 export function getNiceScale(
   minValue: number,
   maxValue: number,
-  tickCount = 6
+  tickCount = 6,
+  // Portfolio labels are whole dollars; a smaller step would repeat them.
+  minStep = 1
 ): NiceScale {
   if (minValue === maxValue) {
     minValue -= 1;
@@ -36,8 +38,7 @@ export function getNiceScale(
   }
 
   const range = niceNum(maxValue - minValue, false);
-  // Labels are whole dollars; a smaller step would repeat them.
-  const step = Math.max(niceNum(range / (tickCount - 1), true), 1);
+  const step = Math.max(niceNum(range / (tickCount - 1), true), minStep);
   const min = Math.floor(minValue / step) * step;
   const max = Math.ceil(maxValue / step) * step;
 
