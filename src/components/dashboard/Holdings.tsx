@@ -1,6 +1,7 @@
 import { Briefcase } from "lucide-react";
 import Link from "next/link";
 
+import StockRow from "@/components/dashboard/StockRow";
 import Card from "@/components/ui/Card";
 import { formatCurrency, signColor } from "@/lib/format";
 
@@ -46,12 +47,12 @@ export default function Holdings({items = []}: HoldingsProps) {
           <table className="w-full text-left text-sm">
             <thead>
               <tr className="border-b border-card-border text-secondary">
-                <th className="px-4 py-2 font-medium">symbol</th>
-                <th className="px-4 py-2 font-medium">qty</th>
-                <th className="px-4 py-2 font-medium">avg cost</th>
-                <th className="px-4 py-2 font-medium">last</th>
-                <th className="px-4 py-2 text-right font-medium">market value</th>
-                <th className="px-4 py-2 text-right font-medium">total P/L</th>
+                <th className="px-2 py-2 sm:px-4 font-medium">symbol</th>
+                <th className="px-2 py-2 sm:px-4 font-medium">qty</th>
+                <th className="px-2 py-2 sm:px-4 font-medium">avg cost</th>
+                <th className="px-2 py-2 sm:px-4 font-medium">last</th>
+                <th className="px-2 py-2 sm:px-4 text-right font-medium">market value</th>
+                <th className="px-2 py-2 sm:px-4 text-right font-medium">total P/L</th>
               </tr>
             </thead>
             <tbody>
@@ -61,18 +62,17 @@ export default function Holdings({items = []}: HoldingsProps) {
                 const totalPL = hasQuote ? marketValue! - quantity * avgCost : null;
 
                 return (
-                  <tr key={symbol} className="border-b border-card-border last:border-none">
-                    <td className="px-4 py-3 font-medium text-primary">{symbol}</td>
-                    <td className="px-4 py-3 text-primary">{quantity}</td>
-                    <td className="px-4 py-3 text-primary">{formatCurrency(avgCost)}</td>
-                    <td className="px-4 py-3 text-primary">
+                  <StockRow key={symbol} symbol={symbol} symbolClassName="text-primary">
+                    <td className="px-2 py-3 sm:px-4 text-primary">{quantity}</td>
+                    <td className="px-2 py-3 sm:px-4 text-primary">{formatCurrency(avgCost)}</td>
+                    <td className="px-2 py-3 sm:px-4 text-primary">
                       {hasQuote ? formatCurrency(last) : "—"}
                     </td>
-                    <td className="px-4 py-3 text-right text-primary">
+                    <td className="px-2 py-3 sm:px-4 text-right text-primary">
                       {hasQuote ? formatCurrency(marketValue!) : "—"}
                     </td>
                     <td
-                      className={`px-4 py-3 text-right font-medium ${
+                      className={`px-2 py-3 sm:px-4 text-right font-medium ${
                         totalPL !== null ? signColor(totalPL) : "text-muted"
                       }`}
                     >
@@ -80,7 +80,7 @@ export default function Holdings({items = []}: HoldingsProps) {
                         ? `${totalPL > 0 ? "+" : ""}${formatCurrency(totalPL)}`
                         : "—"}
                     </td>
-                  </tr>
+                  </StockRow>
                 );
               })}
             </tbody>

@@ -84,7 +84,11 @@ enough that it's felt more than seen.
   a small subtext line (e.g. "+20% year-to-date", "+1.37% today", "$1,200
   available to withdraw")
 - **Watchlist** widget (symbol/last/change%) — separate from holdings to
-  avoid duplicate widgets
+  avoid duplicate widgets. X on every row removes it, with an Undo for 6
+  seconds
+- Watchlist and holdings rows open the stock's page
+- Watchlist changes show instantly, then roll back with an error message if
+  the server fails
 - **Portfolio performance** chart with time-range toggle (1M/3M/1Y/All)
 - **Holdings** table (symbol, qty, avg cost, last, market value, P/L)
 - **Empty states** (new account, $0 balance): icon + plain headline +

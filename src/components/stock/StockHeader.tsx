@@ -3,7 +3,7 @@
 import { ArrowLeft, Star } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import TradeModal from "@/components/stock/TradeModal";
 import { formatCurrency, formatPercent, signColor } from "@/lib/format";
@@ -21,6 +21,22 @@ type StockHeaderProps = {
   buyingPower: number;
 };
 
+async function saveWatchlisted(symbol: string, isWatchlisted: boolean): Promise<boolean> {
+  try {
+    const response = isWatchlisted
+      ? await fetch("/api/watchlist", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ symbol }),
+        })
+      : await fetch(`/api/watchlist/${encodeURIComponent(symbol)}`, { method: "DELETE" });
+    // 409: already on the list.
+    return response.ok || (isWatchlisted && response.status === 409);
+  } catch {
+    return false;
+  }
+}
+
 export default function StockHeader({
   symbol,
   companyName,
@@ -35,29 +51,43 @@ export default function StockHeader({
 }: StockHeaderProps) {
   const router = useRouter();
   const [isWatchlisted, setIsWatchlisted] = useState(initialIsWatchlisted);
-  const [isTogglingWatchlist, setIsTogglingWatchlist] = useState(false);
+  const [watchlistError, setWatchlistError] = useState<string | null>(null);
+  const wantsWatchlisted = useRef(initialIsWatchlisted);
+  const savedWatchlisted = useRef(initialIsWatchlisted);
+  const isSyncing = useRef(false);
   const [tradeSide, setTradeSide] = useState<"BUY" | "SELL" | null>(null);
   const canSell = sharesOwned > 0;
 
-  async function handleToggleWatchlist() {
-    setIsTogglingWatchlist(true);
-    const wasWatchlisted = isWatchlisted;
+  function handleToggleWatchlist() {
+    wantsWatchlisted.current = !wantsWatchlisted.current;
+    setIsWatchlisted(wantsWatchlisted.current);
+    setWatchlistError(null);
+    syncWatchlist();
+  }
 
-    try {
-      if (wasWatchlisted) {
-        await fetch(`/api/watchlist/${symbol}`, { method: "DELETE" });
-        setIsWatchlisted(false);
+  // One request at a time, so quick clicks stay in order.
+  async function syncWatchlist() {
+    if (isSyncing.current) return;
+    isSyncing.current = true;
+
+    while (wantsWatchlisted.current !== savedWatchlisted.current) {
+      const isAdding = wantsWatchlisted.current;
+      if (await saveWatchlisted(symbol, isAdding)) {
+        savedWatchlisted.current = isAdding;
       } else {
-        const response = await fetch("/api/watchlist", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ symbol }),
-        });
-        if (response.ok) setIsWatchlisted(true);
+        wantsWatchlisted.current = savedWatchlisted.current;
+        setIsWatchlisted(savedWatchlisted.current);
+        setWatchlistError(
+          isAdding
+            ? `Couldn't add ${symbol} to your watchlist. Please try again.`
+            : `Couldn't remove ${symbol} from your watchlist. Please try again.`
+        );
       }
-    } finally {
-      setIsTogglingWatchlist(false);
     }
+
+    isSyncing.current = false;
+    // Keeps the back button from showing the old list.
+    router.refresh();
   }
 
   return (
@@ -111,8 +141,8 @@ export default function StockHeader({
           <button
             type="button"
             onClick={handleToggleWatchlist}
-            disabled={isTogglingWatchlist}
-            className="flex cursor-pointer items-center gap-2 rounded-lg border border-card-border bg-card px-4 py-2 text-sm font-medium text-primary transition-colors hover:bg-background disabled:cursor-not-allowed disabled:opacity-60"
+            aria-pressed={isWatchlisted}
+            className="flex cursor-pointer items-center gap-2 rounded-lg border border-card-border bg-card px-4 py-2 text-sm font-medium text-primary transition-colors hover:bg-background"
           >
             <Star
               size={16}
@@ -140,6 +170,10 @@ export default function StockHeader({
           </button>
         </div>
       </div>
+
+      <p role="alert" className="mt-3 text-sm text-negative empty:hidden">
+        {watchlistError}
+      </p>
 
       <TradeModal
         isOpen={tradeSide !== null}

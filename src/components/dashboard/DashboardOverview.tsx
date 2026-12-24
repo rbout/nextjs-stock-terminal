@@ -8,6 +8,7 @@ import Holdings, { type HoldingItem } from "@/components/dashboard/Holdings";
 import PortfolioPerformance from "@/components/dashboard/PortfolioPerformance";
 import StatCards from "@/components/dashboard/StatCards";
 import { STOCK_SEARCH_INPUT_ID } from "@/components/dashboard/StockSearch";
+import { useWatchlist } from "@/components/dashboard/useWatchlist";
 import Watchlist, { type WatchlistItem } from "@/components/dashboard/Watchlist";
 import type { PortfolioHistoryPoint, PortfolioPerformanceSummary } from "@/lib/portfolio";
 
@@ -25,7 +26,7 @@ export default function DashboardOverview({initialCashBalance, initialPortfolioV
   const [isDepositModalOpen, setIsDepositModalOpen] = useState(false);
   const [isAddStockModalOpen, setIsAddStockModalOpen] = useState(false);
   const [cashBalance, setCashBalance] = useState(initialCashBalance);
-  const [watchlistItems, setWatchlistItems] = useState(initialWatchlistItems);
+  const watchlist = useWatchlist(initialWatchlistItems);
   // Tracked separately so a deposit can update portfolioValue via cashBalance alone, no server round trip.
   const [holdingsValue] = useState(initialPortfolioValue - initialCashBalance);
   const portfolioValue = cashBalance + holdingsValue;
@@ -51,8 +52,11 @@ export default function DashboardOverview({initialCashBalance, initialPortfolioV
 
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[auto_1fr]">
         <Watchlist
-          items={watchlistItems}
+          items={watchlist.items}
+          notice={watchlist.notice}
           onAddStock={() => setIsAddStockModalOpen(true)}
+          onRemove={watchlist.remove}
+          onUndo={watchlist.undo}
         />
         <PortfolioPerformance
           initialData={initialPortfolioHistory}
@@ -75,7 +79,7 @@ export default function DashboardOverview({initialCashBalance, initialPortfolioV
       <AddStockModal
         isOpen={isAddStockModalOpen}
         onClose={() => setIsAddStockModalOpen(false)}
-        onAdded={(item) => setWatchlistItems((items) => [...items, item])}
+        onAdded={watchlist.add}
       />
     </>
   );

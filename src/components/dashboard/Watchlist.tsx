@@ -1,5 +1,8 @@
-import { ArrowDownRight, ArrowUpRight, Plus, Star } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, Plus, Star, X } from "lucide-react";
+import { useRef } from "react";
 
+import StockRow from "@/components/dashboard/StockRow";
+import type { WatchlistNotice } from "@/components/dashboard/useWatchlist";
 import Card from "@/components/ui/Card";
 import { formatCurrency, formatPercent, signColor } from "@/lib/format";
 
@@ -11,11 +14,16 @@ export type WatchlistItem = {
 };
 
 type WatchlistProps = {
-  items?: WatchlistItem[];
-  onAddStock?: () => void;
+  items: WatchlistItem[];
+  notice: WatchlistNotice | null;
+  onAddStock: () => void;
+  onRemove: (symbol: string) => void;
+  onUndo: () => void;
 };
 
-export default function Watchlist({items = [], onAddStock}: WatchlistProps) {
+export default function Watchlist({items, notice, onAddStock, onRemove, onUndo}: WatchlistProps) {
+  const noticeRef = useRef<HTMLDivElement>(null);
+
   return (
     <Card className="flex h-full flex-col p-6">
       <div className="flex items-center justify-between">
@@ -59,9 +67,12 @@ export default function Watchlist({items = [], onAddStock}: WatchlistProps) {
           <table className="w-full text-left text-sm">
             <thead>
               <tr className="bg-background text-secondary">
-                <th className="rounded-l-lg px-4 py-2 font-medium">symbol</th>
-                <th className="px-4 py-2 font-medium">last</th>
-                <th className="rounded-r-lg px-4 py-2 font-medium">today&apos;s change</th>
+                <th className="rounded-l-lg px-2 py-2 sm:px-4 font-medium">symbol</th>
+                <th className="px-2 py-2 sm:px-4 font-medium">last</th>
+                <th className="px-2 py-2 sm:px-4 font-medium">today&apos;s change</th>
+                <th className="rounded-r-lg py-2">
+                  <span className="sr-only">remove</span>
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -69,14 +80,15 @@ export default function Watchlist({items = [], onAddStock}: WatchlistProps) {
                 const hasQuote = last !== null && todaysChangePercent !== null;
                 const isUp = hasQuote && todaysChangePercent >= 0;
                 return (
-                  <tr key={symbol} className="border-b border-card-border last:border-none">
-                    <td className={`px-4 py-3 font-medium ${hasQuote ? signColor(todaysChangePercent) : "text-primary"}`}>
-                      {symbol}
-                    </td>
-                    <td className="px-4 py-3 text-primary">
+                  <StockRow
+                    key={symbol}
+                    symbol={symbol}
+                    symbolClassName={hasQuote ? signColor(todaysChangePercent) : "text-primary"}
+                  >
+                    <td className="px-2 py-3 sm:px-4 text-primary">
                       {hasQuote ? formatCurrency(last) : "—"}
                     </td>
-                    <td className={`px-4 py-3 ${hasQuote ? signColor(todaysChangePercent) : "text-muted"}`}>
+                    <td className={`px-2 py-3 sm:px-4 ${hasQuote ? signColor(todaysChangePercent) : "text-muted"}`}>
                       {hasQuote ? (
                         <span className="inline-flex items-center gap-1">
                           {isUp ? (
@@ -90,13 +102,49 @@ export default function Watchlist({items = [], onAddStock}: WatchlistProps) {
                         "—"
                       )}
                     </td>
-                  </tr>
+                    <td className="pr-2 text-right">
+                      <button
+                        type="button"
+                        onClick={(event) => {
+                          onRemove(symbol);
+                          // Keeps the keyboard focus when the row goes.
+                          if (event.detail === 0) noticeRef.current?.focus();
+                        }}
+                        aria-label={`Remove ${symbol} from watchlist`}
+                        title="Remove from watchlist"
+                        className="cursor-pointer rounded-md p-1.5 align-middle text-muted transition-colors hover:bg-card-border hover:text-primary"
+                      >
+                        <X size={16} />
+                      </button>
+                    </td>
+                  </StockRow>
                 );
               })}
             </tbody>
           </table>
         </div>
       )}
+
+      <div
+        ref={noticeRef}
+        tabIndex={-1}
+        aria-live="polite"
+        className="mt-3 min-h-5 text-sm focus:outline-none"
+      >
+        {notice?.type === "removed" && (
+          <p className="text-secondary">
+            {notice.symbol} removed.{" "}
+            <button
+              type="button"
+              onClick={onUndo}
+              className="cursor-pointer font-medium text-accent hover:underline"
+            >
+              Undo
+            </button>
+          </p>
+        )}
+        {notice?.type === "error" && <p className="text-negative">{notice.message}</p>}
+      </div>
     </Card>
   );
 }
