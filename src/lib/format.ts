@@ -42,6 +42,11 @@ export function signColor(value: number): string {
   return "text-secondary";
 }
 
+// For dates stored as midnight UTC.
+export function formatUtcDate(date: Date | number, options: Intl.DateTimeFormatOptions): string {
+  return new Date(date).toLocaleDateString("en-US", { timeZone: "UTC", ...options });
+}
+
 export function formatTimeAgo(date: Date): string {
   const minutes = Math.max(0, Math.floor((Date.now() - date.getTime()) / 60_000));
   if (minutes < 1) return "just now";

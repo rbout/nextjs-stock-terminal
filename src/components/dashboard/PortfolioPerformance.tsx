@@ -3,87 +3,88 @@
 import { useState } from "react";
 
 import Card from "@/components/ui/Card";
-import PortfolioChart from "@/components/dashboard/PortfolioChart";
+import LineChart from "@/components/ui/LineChart";
+import { formatCurrency, formatPercent, formatUtcDate, signColor } from "@/lib/format";
 import type { PortfolioHistoryPoint } from "@/lib/portfolio";
-import { getDefaultRange, isRangeRedundant, PORTFOLIO_RANGES, type PortfolioRange } from "@/lib/portfolio-range";
+import {
+  cutoffDateForRange,
+  getDefaultRange,
+  getRangeGain,
+  isRangeRedundant,
+  PORTFOLIO_RANGES,
+  selectHistory,
+  type PortfolioRange,
+} from "@/lib/portfolio-range";
+
+const DAY_MS = 86_400_000;
+const RANGE_LABELS: Record<Exclude<PortfolioRange, "All">, string> = {
+  "1M": "past month",
+  "3M": "past 3 months",
+  "1Y": "past year",
+};
 
 type PortfolioPerformanceProps = {
-  initialData?: PortfolioHistoryPoint[];
-  initialEarliestSnapshotDate?: string | null;
+  // Oldest first, ending today.
+  history: PortfolioHistoryPoint[];
   currentValue: number;
+  // Deposited since `history` was loaded.
+  newDeposits: number;
   onMakeTrade: () => void;
 };
 
 export default function PortfolioPerformance({
-  initialData = [],
-  initialEarliestSnapshotDate = null,
+  history,
   currentValue,
+  newDeposits,
   onMakeTrade,
 }: PortfolioPerformanceProps) {
-  const [earliestDate] = useState(
-    initialEarliestSnapshotDate ? new Date(initialEarliestSnapshotDate) : null
+  const earliestDate = history.length > 0 ? new Date(history[0].date) : null;
+  const [range, setRange] = useState<PortfolioRange>(() => getDefaultRange(earliestDate));
+
+  const liveHistory = history.map((point, i) =>
+    i === history.length - 1
+      ? {
+          ...point,
+          totalValue: currentValue,
+          netContributions: point.netContributions + newDeposits,
+        }
+      : point
   );
-  const [selectedRange, setSelectedRange] = useState<PortfolioRange>(() =>
-    getDefaultRange(earliestDate)
-  );
-  const [points, setPoints] = useState(initialData);
-  const [isLoading, setIsLoading] = useState(false);
-
-  // The last point is always today's, so use the live value to reflect deposits.
-  const chartData = points.map((point, i) => ({
-    date: point.date,
-    value: i === points.length - 1 ? currentValue : point.totalValue,
-  }));
-
-  const selectedRangeIsRedundant = isRangeRedundant(selectedRange, earliestDate);
-
-  async function handleRangeChange(range: PortfolioRange) {
-    if (range === selectedRange) return;
-    setSelectedRange(range);
-    setIsLoading(true);
-
-    try {
-      const response = await fetch(`/api/portfolio/history?range=${range}`);
-      if (!response.ok) return;
-      const data = await response.json();
-      setPoints(data.points);
-    } finally {
-      setIsLoading(false);
-    }
-  }
 
   return (
-    <Card className="flex h-full flex-col p-6">
-      <div className="flex items-center justify-between">
+    <Card className="p-6">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-serif text-xl font-semibold text-primary">
           portfolio performance
         </h2>
 
         <div className="flex items-center gap-1 text-sm text-muted">
-          {PORTFOLIO_RANGES.map((range) => {
-            const redundant = isRangeRedundant(range, earliestDate);
+          {PORTFOLIO_RANGES.map((option) => {
+            const redundant = isRangeRedundant(option, earliestDate);
+            const isSelected = history.length > 0 && option === range;
             return (
               <button
-                key={range}
+                key={option}
                 type="button"
-                onClick={() => handleRangeChange(range)}
-                disabled={points.length === 0 || isLoading || redundant}
+                onClick={() => setRange(option)}
+                disabled={history.length === 0 || redundant}
+                aria-pressed={isSelected}
                 title={redundant ? "Not enough history yet for this range" : undefined}
                 className={`cursor-pointer rounded-md px-2 py-1 font-medium transition-colors disabled:cursor-not-allowed ${
-                  points.length > 0 && selectedRange === range
+                  isSelected
                     ? "bg-accent text-background"
-                    : "hover:text-primary disabled:hover:text-muted"
+                    : "hover:text-primary disabled:opacity-50 disabled:hover:text-muted"
                 }`}
               >
-                {range}
+                {option}
               </button>
             );
           })}
         </div>
       </div>
 
-      {points.length === 0 ? (
-        <div className="flex flex-1 flex-col items-center justify-center py-10 text-center">
+      {history.length === 0 ? (
+        <div className="flex flex-col items-center justify-center py-10 text-center">
           <svg
             viewBox="0 0 400 40"
             className="mb-8 w-full max-w-sm text-card-border"
@@ -111,17 +112,96 @@ export default function PortfolioPerformance({
           </button>
         </div>
       ) : (
-        <>
-          <div className="mt-6 flex flex-1 items-center">
-            <PortfolioChart data={chartData} />
-          </div>
-          {selectedRangeIsRedundant && (
-            <p className="mt-2 text-center text-xs text-muted">
-              Showing all available history
-            </p>
-          )}
-        </>
+        <PerformanceChart key={range} points={selectHistory(liveHistory, range)} range={range} />
       )}
     </Card>
+  );
+}
+
+function getPeriodLabel(start: number, end: number, range: PortfolioRange): string {
+  if (start === end) return "today";
+  const cutoff = cutoffDateForRange(range);
+  if (range !== "All" && cutoff && cutoff.getTime() - start <= 7 * DAY_MS) {
+    return RANGE_LABELS[range];
+  }
+  const isThisYear = new Date(start).getUTCFullYear() === new Date(end).getUTCFullYear();
+  return `since ${formatUtcDate(start, {
+    month: "short",
+    day: "numeric",
+    year: isThisYear ? undefined : "numeric",
+  })}`;
+}
+
+function getDateFormat(spanDays: number): Intl.DateTimeFormatOptions {
+  if (spanDays <= 300) return { month: "short", day: "numeric" };
+  if (spanDays <= 420) return { month: "short" };
+  return { month: "short", year: "numeric" };
+}
+
+type PerformanceChartProps = {
+  points: PortfolioHistoryPoint[];
+  range: PortfolioRange;
+};
+
+function PerformanceChart({points, range}: PerformanceChartProps) {
+  const times = points.map((point) => new Date(point.date).getTime());
+  const start = times[0];
+  const end = times[times.length - 1];
+
+  const { amount, percent } = getRangeGain(points, range);
+  const period = getPeriodLabel(start, end, range);
+  const lastValue = points[points.length - 1].totalValue;
+
+  return (
+    <>
+      <p className="mt-2 text-sm text-secondary">
+        <span className={`font-medium ${signColor(amount)}`}>
+          {amount > 0 ? "+" : ""}
+          {formatCurrency(amount)} ({formatPercent(percent)})
+        </span>{" "}
+        {period}, not counting deposits
+      </p>
+
+      <div className="mt-4">
+        <LineChart
+          points={points.map((point, i) => ({
+            time: times[i],
+            value: point.totalValue,
+            reference: point.netContributions,
+          }))}
+          ariaLabel={`Portfolio value, ${period}: from ${formatCurrency(points[0].totalValue)} to ${formatCurrency(lastValue)}`}
+          dateFormat={getDateFormat((end - start) / DAY_MS)}
+          minStep={1}
+          renderTooltip={(i) => {
+            const gain = points[i].totalValue - points[i].netContributions;
+            return (
+              <>
+                <p className="text-sm font-medium text-primary">
+                  {formatCurrency(points[i].totalValue)}
+                </p>
+                <p className={`text-xs ${signColor(gain)}`}>
+                  {gain > 0 ? "+" : ""}
+                  {formatCurrency(gain)} total gain
+                </p>
+                <p className="text-xs text-secondary">
+                  {formatUtcDate(times[i], { month: "short", day: "numeric", year: "numeric" })}
+                </p>
+              </>
+            );
+          }}
+        />
+      </div>
+
+      <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-secondary">
+        <span className="flex items-center gap-2">
+          <span aria-hidden="true" className="w-4 border-t-2 border-accent" />
+          Portfolio value
+        </span>
+        <span className="flex items-center gap-2">
+          <span aria-hidden="true" className="w-4 border-t-2 border-dashed border-muted" />
+          Money you put in
+        </span>
+      </div>
+    </>
   );
 }

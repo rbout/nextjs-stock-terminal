@@ -16,13 +16,12 @@ type DashboardOverviewProps = {
   initialCashBalance: number;
   initialPortfolioValue: number;
   initialWatchlistItems: WatchlistItem[];
-  initialPortfolioHistory: PortfolioHistoryPoint[];
-  initialEarliestSnapshotDate: string | null;
+  portfolioHistory: PortfolioHistoryPoint[];
   performanceSummary: PortfolioPerformanceSummary;
   holdings: HoldingItem[];
 };
 
-export default function DashboardOverview({initialCashBalance, initialPortfolioValue, initialWatchlistItems, initialPortfolioHistory, initialEarliestSnapshotDate, performanceSummary, holdings}: DashboardOverviewProps) {
+export default function DashboardOverview({initialCashBalance, initialPortfolioValue, initialWatchlistItems, portfolioHistory, performanceSummary, holdings}: DashboardOverviewProps) {
   const [isDepositModalOpen, setIsDepositModalOpen] = useState(false);
   const [isAddStockModalOpen, setIsAddStockModalOpen] = useState(false);
   const [cashBalance, setCashBalance] = useState(initialCashBalance);
@@ -50,24 +49,27 @@ export default function DashboardOverview({initialCashBalance, initialPortfolioV
         onDepositClick={() => setIsDepositModalOpen(true)}
       />
 
-      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[auto_1fr]">
-        <Watchlist
-          items={watchlist.items}
-          notice={watchlist.notice}
-          onAddStock={() => setIsAddStockModalOpen(true)}
-          onRemove={watchlist.remove}
-          onUndo={watchlist.undo}
-        />
+      <div className="mt-6">
         <PortfolioPerformance
-          initialData={initialPortfolioHistory}
-          initialEarliestSnapshotDate={initialEarliestSnapshotDate}
+          history={portfolioHistory}
           currentValue={portfolioValue}
+          newDeposits={cashBalance - initialCashBalance}
           onMakeTrade={handleMakeTrade}
         />
       </div>
 
-      <div className="mt-6">
-        <Holdings items={holdings} />
+      {/* A container query, because the sidebar can collapse. */}
+      <div className="@container mt-6">
+        <div className="grid grid-cols-1 gap-6 @5xl:grid-cols-[auto_minmax(0,1fr)]">
+          <Watchlist
+            items={watchlist.items}
+            notice={watchlist.notice}
+            onAddStock={() => setIsAddStockModalOpen(true)}
+            onRemove={watchlist.remove}
+            onUndo={watchlist.undo}
+          />
+          <Holdings items={holdings} />
+        </div>
       </div>
 
       <DepositModal

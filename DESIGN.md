@@ -89,7 +89,11 @@ enough that it's felt more than seen.
 - Watchlist and holdings rows open the stock's page
 - Watchlist changes show instantly, then roll back with an error message if
   the server fails
-- **Portfolio performance** chart with time-range toggle (1M/3M/1Y/All)
+- **Portfolio performance** chart: full width under the stat cards, with a
+  1M/3M/1Y/All toggle. Gold line for value, dashed line for money put in, so
+  deposits don't look like gains. Gain over the range, plus value, total gain
+  and date on hover. Watchlist and holdings sit side by side below it, or
+  stack when there isn't room
 - **Holdings** table (symbol, qty, avg cost, last, market value, P/L)
 - **Empty states** (new account, $0 balance): icon + plain headline +
   one-line explainer + single CTA, for watchlist, chart, and holdings

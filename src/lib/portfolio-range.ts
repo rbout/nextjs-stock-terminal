@@ -18,6 +18,35 @@ export function cutoffDateForRange(range: PortfolioRange): Date | null {
   }
 }
 
+type HistoryPoint = {
+  date: string;
+  totalValue: number;
+  netContributions: number;
+};
+
+// Starts at the last value on or before the cutoff, since some days have none.
+export function selectHistory<T extends HistoryPoint>(points: T[], range: PortfolioRange): T[] {
+  const cutoff = cutoffDateForRange(range);
+  if (!cutoff) return points;
+  const startIndex = points.findLastIndex((point) => new Date(point.date) <= cutoff);
+  return points.slice(Math.max(startIndex, 0));
+}
+
+// Percent is against the starting value plus deposits since. "All" starts from zero.
+export function getRangeGain(points: HistoryPoint[], range: PortfolioRange) {
+  const first = points[0];
+  const last = points[points.length - 1];
+  const start =
+    range === "All"
+      ? { totalValue: 0, netContributions: 0 }
+      : { totalValue: first.totalValue, netContributions: first.netContributions };
+
+  const deposits = last.netContributions - start.netContributions;
+  const base = start.totalValue + deposits;
+  const amount = last.totalValue - base;
+  return { amount, percent: base > 0 ? (amount / base) * 100 : 0 };
+}
+
 // True when this range's cutoff wouldn't exclude any real history, i.e. it
 // would show the exact same points as "All" — used to disable the button
 // rather than let it look broken when clicked.
@@ -27,11 +56,6 @@ export function isRangeRedundant(range: PortfolioRange, earliestDate: Date | nul
   return cutoff !== null && earliestDate >= cutoff;
 }
 
-// If every narrower range would be disabled anyway, land on "All" instead
-// of a default that's redundant (and thus unclickable) on first render.
 export function getDefaultRange(earliestDate: Date | null): PortfolioRange {
-  const allOthersRedundant = PORTFOLIO_RANGES.filter((range) => range !== "All").every((range) =>
-    isRangeRedundant(range, earliestDate)
-  );
-  return allOthersRedundant ? "All" : "1Y";
+  return isRangeRedundant("1Y", earliestDate) ? "All" : "1Y";
 }
