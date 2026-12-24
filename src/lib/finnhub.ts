@@ -138,8 +138,14 @@ export async function searchSymbols(query: string): Promise<SymbolSearchResult[]
 
   const data = (await res.json()) as FinnhubSearchResponse;
 
+  // Finnhub can list a symbol twice under slightly different names.
+  const seen = new Set<string>();
   return data.result
-    .filter((item) => SYMBOL_PATTERN.test(item.displaySymbol))
+    .filter(({ displaySymbol }) => {
+      if (!SYMBOL_PATTERN.test(displaySymbol) || seen.has(displaySymbol)) return false;
+      seen.add(displaySymbol);
+      return true;
+    })
     .slice(0, 8)
     .map((item) => ({ symbol: item.displaySymbol, name: item.description }));
 }
