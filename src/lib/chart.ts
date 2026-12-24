@@ -36,7 +36,8 @@ export function getNiceScale(
   }
 
   const range = niceNum(maxValue - minValue, false);
-  const step = niceNum(range / (tickCount - 1), true);
+  // Labels are whole dollars; a smaller step would repeat them.
+  const step = Math.max(niceNum(range / (tickCount - 1), true), 1);
   const min = Math.floor(minValue / step) * step;
   const max = Math.ceil(maxValue / step) * step;
 

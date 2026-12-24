@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { useState, type FormEvent } from "react";
@@ -11,7 +10,12 @@ import Input from "@/components/ui/Input";
 
 type Mode = "sign-in" | "sign-up";
 
-export default function AuthCard() {
+type AuthCardProps = {
+  // Must already be checked with safeRedirectPath.
+  redirectTo: string;
+};
+
+export default function AuthCard({ redirectTo }: AuthCardProps) {
   const router = useRouter();
   const [mode, setMode] = useState<Mode>("sign-in");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -44,7 +48,7 @@ export default function AuthCard() {
     try {
       const endpoint = isSignIn ? "/api/auth/signin" : "/api/auth/signup";
       const payload = isSignIn
-        ? { email, password }
+        ? { email, password, remember: formData.get("remember") === "on" }
         : { name: formData.get("name"), email, password };
 
       const response = await fetch(endpoint, {
@@ -60,7 +64,7 @@ export default function AuthCard() {
         return;
       }
 
-      router.push("/");
+      router.push(redirectTo);
       router.refresh();
     } catch {
       setError("Something went wrong. Please try again.");
@@ -113,16 +117,6 @@ export default function AuthCard() {
               label="Password"
               autoComplete={isSignIn ? "current-password" : "new-password"}
               required
-              action={
-                isSignIn ? (
-                  <Link
-                    href="/forgot-password"
-                    className="text-sm text-accent hover:underline"
-                  >
-                    Forgot your password?
-                  </Link>
-                ) : undefined
-              }
             />
 
             {!isSignIn && (

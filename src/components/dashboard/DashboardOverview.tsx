@@ -7,6 +7,7 @@ import DepositModal from "@/components/dashboard/DepositModal";
 import Holdings, { type HoldingItem } from "@/components/dashboard/Holdings";
 import PortfolioPerformance from "@/components/dashboard/PortfolioPerformance";
 import StatCards from "@/components/dashboard/StatCards";
+import { STOCK_SEARCH_INPUT_ID } from "@/components/dashboard/StockSearch";
 import Watchlist, { type WatchlistItem } from "@/components/dashboard/Watchlist";
 import type { PortfolioHistoryPoint, PortfolioPerformanceSummary } from "@/lib/portfolio";
 
@@ -29,6 +30,14 @@ export default function DashboardOverview({initialCashBalance, initialPortfolioV
   const [holdingsValue] = useState(initialPortfolioValue - initialCashBalance);
   const portfolioValue = cashBalance + holdingsValue;
 
+  function handleMakeTrade() {
+    if (cashBalance <= 0) {
+      setIsDepositModalOpen(true);
+    } else {
+      document.getElementById(STOCK_SEARCH_INPUT_ID)?.focus();
+    }
+  }
+
   return (
     <>
       <StatCards
@@ -48,6 +57,8 @@ export default function DashboardOverview({initialCashBalance, initialPortfolioV
         <PortfolioPerformance
           initialData={initialPortfolioHistory}
           initialEarliestSnapshotDate={initialEarliestSnapshotDate}
+          currentValue={portfolioValue}
+          onMakeTrade={handleMakeTrade}
         />
       </div>
 

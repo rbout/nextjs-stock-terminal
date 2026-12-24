@@ -1,7 +1,7 @@
 "use client";
 
 import { Moon, Sun } from "lucide-react";
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 
 type Theme = "light" | "dark";
 
@@ -33,6 +33,12 @@ function applyTheme(theme: Theme) {
 
 export default function ThemeToggle() {
   const theme = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+
+  // React drops the class if it re-renders the whole document, e.g. after a server error.
+  // Not `theme`, which is always "light" while hydrating.
+  useEffect(() => {
+    applyTheme(getSnapshot());
+  }, [theme]);
 
   function toggleTheme() {
     const next: Theme = theme === "dark" ? "light" : "dark";

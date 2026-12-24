@@ -1,3 +1,5 @@
+import { SYMBOL_PATTERN } from "@/lib/symbol";
+
 const BASE_URL = "https://finnhub.io/api/v1";
 
 // Free tier: 60 req/min, no daily cap, used for quotes unlike Alpha Vantage.
@@ -118,11 +120,12 @@ export type SymbolSearchResult = {
   name: string;
 };
 
-// Symbols with a "." (foreign listings, share classes) are filtered out: plain US tickers only.
+// US listings only, minus formats the app can't trade (e.g. warrants).
 export async function searchSymbols(query: string): Promise<SymbolSearchResult[]> {
   const apiKey = getApiKey();
   const url = new URL(`${BASE_URL}/search`);
   url.searchParams.set("q", query);
+  url.searchParams.set("exchange", "US");
   url.searchParams.set("token", apiKey);
 
   const res = await fetch(url.toString(), {
@@ -136,7 +139,7 @@ export async function searchSymbols(query: string): Promise<SymbolSearchResult[]
   const data = (await res.json()) as FinnhubSearchResponse;
 
   return data.result
-    .filter((item) => !item.displaySymbol.includes("."))
+    .filter((item) => SYMBOL_PATTERN.test(item.displaySymbol))
     .slice(0, 8)
     .map((item) => ({ symbol: item.displaySymbol, name: item.description }));
 }

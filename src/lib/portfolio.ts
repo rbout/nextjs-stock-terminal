@@ -55,13 +55,21 @@ async function getNetContributions(accountId: string, asOf: Date): Promise<numbe
   return Number(result._sum.amount ?? 0);
 }
 
+type PortfolioValuation = {
+  totalValue: number;
+  // False if any holding fell back to cost basis.
+  isFullyQuoted: boolean;
+};
+
 // cashBalance + market value of every holding. Falls back to cost basis if a quote fails.
-export async function computeTotalValue(accountId: string): Promise<number> {
+async function computeValuation(accountId: string): Promise<PortfolioValuation> {
   const account = await prisma.account.findUnique({ where: { id: accountId } });
-  if (!account) return 0;
+  if (!account) return { totalValue: 0, isFullyQuoted: true };
 
   const holdings = await prisma.holding.findMany({ where: { accountId } });
-  if (holdings.length === 0) return Number(account.cashBalance);
+  if (holdings.length === 0) {
+    return { totalValue: Number(account.cashBalance), isFullyQuoted: true };
+  }
 
   const quotes = await getQuotes(holdings.map((holding) => holding.symbol));
   const holdingsValue = holdings.reduce((sum, holding) => {
@@ -69,36 +77,45 @@ export async function computeTotalValue(accountId: string): Promise<number> {
     return sum + holding.quantity * price;
   }, 0);
 
-  return Number(account.cashBalance) + holdingsValue;
+  return {
+    totalValue: Number(account.cashBalance) + holdingsValue,
+    isFullyQuoted: holdings.every((holding) => quotes.has(holding.symbol)),
+  };
 }
 
-// Always writes today's snapshot. Called after deposits/trades so it doesn't go stale until tomorrow.
-export async function upsertTodaysSnapshot(accountId: string): Promise<number> {
+async function writeTodaysSnapshot(accountId: string, totalValue: number): Promise<void> {
   const now = new Date();
   const today = startOfUTCDate(now);
-  const [totalValue, netContributions] = await Promise.all([
-    computeTotalValue(accountId),
-    getNetContributions(accountId, now),
-  ]);
+  const netContributions = await getNetContributions(accountId, now);
 
   await prisma.portfolioSnapshot.upsert({
     where: { accountId_date: { accountId, date: today } },
     create: { accountId, date: today, totalValue, netContributions },
     update: { totalValue, netContributions },
   });
+}
 
+// Always writes today's snapshot. Called after deposits/trades.
+export async function upsertTodaysSnapshot(accountId: string): Promise<number> {
+  const { totalValue } = await computeValuation(accountId);
+  await writeTodaysSnapshot(accountId, totalValue);
   return totalValue;
 }
 
-// Creates today's snapshot only if missing. Called on page load rather than a cron job, since there's no scheduler to host.
-export async function ensureTodaysSnapshot(accountId: string): Promise<number> {
-  const today = startOfUTCDate(new Date());
-  const existing = await prisma.portfolioSnapshot.findUnique({
-    where: { accountId_date: { accountId, date: today } },
-  });
-  if (existing) return Number(existing.totalValue);
+// Updates today's snapshot. Called on page load rather than a cron job, since there's no scheduler to host.
+export async function refreshTodaysSnapshot(accountId: string): Promise<number> {
+  const { totalValue, isFullyQuoted } = await computeValuation(accountId);
 
-  return upsertTodaysSnapshot(accountId);
+  // Keep today's earlier value over a cost-basis guess.
+  if (!isFullyQuoted) {
+    const existing = await prisma.portfolioSnapshot.findUnique({
+      where: { accountId_date: { accountId, date: startOfUTCDate(new Date()) } },
+    });
+    if (existing) return Number(existing.totalValue);
+  }
+
+  await writeTodaysSnapshot(accountId, totalValue);
+  return totalValue;
 }
 
 export async function getEarliestSnapshotDate(accountId: string): Promise<string | null> {
@@ -156,32 +173,33 @@ export async function getPortfolioPerformanceSummary(
     orderBy: { date: "desc" },
   });
 
-  let todaysChangeAmount: number | undefined;
-  let todaysChangePercent: number | undefined;
-  if (priorDay) {
-    const priorValue = Number(priorDay.totalValue);
-    todaysChangeAmount = latestGain - gainOf(priorDay);
-    todaysChangePercent = priorValue !== 0 ? (todaysChangeAmount / priorValue) * 100 : 0;
-  }
+  // First day: measure from deposits.
+  const priorValue = Number(priorDay ? priorDay.totalValue : latest.netContributions);
+  const todaysChangeAmount = latestGain - (priorDay ? gainOf(priorDay) : 0);
+  const todaysChangePercent = priorValue !== 0 ? (todaysChangeAmount / priorValue) * 100 : 0;
 
   const startOfYear = new Date(Date.UTC(latest.date.getUTCFullYear(), 0, 1));
-  const yearStart =
-    (await prisma.portfolioSnapshot.findFirst({
-      where: { accountId, date: { lte: startOfYear } },
-      orderBy: { date: "desc" },
-    })) ??
-    (await prisma.portfolioSnapshot.findFirst({
+  const yearStart = await prisma.portfolioSnapshot.findFirst({
+    where: { accountId, date: { lte: startOfYear } },
+    orderBy: { date: "desc" },
+  });
+
+  let yearStartValue: number;
+  let yearStartGain: number;
+  if (yearStart) {
+    yearStartValue = Number(yearStart.totalValue);
+    yearStartGain = gainOf(yearStart);
+  } else {
+    // Opened this year: measure from the first day's deposits.
+    const first = await prisma.portfolioSnapshot.findFirst({
       where: { accountId },
       orderBy: { date: "asc" },
-    }));
-
-  let yearToDateChangePercent: number | undefined;
-  if (yearStart && yearStart.id !== latest.id) {
-    const yearStartValue = Number(yearStart.totalValue);
-    const ytdChangeAmount = latestGain - gainOf(yearStart);
-    yearToDateChangePercent =
-      yearStartValue !== 0 ? (ytdChangeAmount / yearStartValue) * 100 : 0;
+    });
+    yearStartValue = Number(first?.netContributions ?? 0);
+    yearStartGain = 0;
   }
+  const yearToDateChangePercent =
+    yearStartValue !== 0 ? ((latestGain - yearStartGain) / yearStartValue) * 100 : 0;
 
   return { todaysChangeAmount, todaysChangePercent, yearToDateChangePercent };
 }

@@ -73,8 +73,8 @@ enough that it's felt more than seen.
 - **Header**: logo lockup only (`Next.js` in accent, `Stock Terminal` in
   primary), serif, bottom border.
 - **Card**: sign-in/sign-up toggle in one component (`AuthCard`), spring
-  transition between modes. Sign-in: email, password, "remember me",
-  "forgot password" link. Sign-up: adds name and confirm-password fields.
+  transition between modes. Sign-in: email, password, "remember me". No
+  "forgot password" link until a reset flow exists. Sign-up: adds name and confirm-password fields.
 - **Footer**: disclaimer text + link to the full disclaimer, border-top to
   separate from the page.
 
@@ -143,4 +143,5 @@ window chosen per endpoint.
   the request budget.)
 - Buy and Sell: two separate modals/flows, or one shared order form with a
   toggle?
-- Mobile layouts not yet designed for any page.
+- Mobile layouts only have basic treatment: below `md` the sidebar becomes a
+  top bar and content stacks. No page has a dedicated mobile design yet.

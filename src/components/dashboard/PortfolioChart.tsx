@@ -13,10 +13,15 @@ type PortfolioChartProps = {
 const CHART_HEIGHT = 220;
 const MAX_AXIS_LABELS = 6;
 
+// Snapshot dates are midnight UTC; local time could show the day before.
 function formatAxisLabel(date: Date, spanDays: number): string {
-  if (spanDays <= 45) return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-  if (spanDays <= 420) return date.toLocaleDateString("en-US", { month: "short" });
-  return date.toLocaleDateString("en-US", { year: "numeric" });
+  if (spanDays <= 45) {
+    return date.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  }
+  if (spanDays <= 420) {
+    return date.toLocaleDateString("en-US", { month: "short", timeZone: "UTC" });
+  }
+  return date.toLocaleDateString("en-US", { year: "numeric", timeZone: "UTC" });
 }
 
 // Picks which x-axis ticks get text; every point still stays on the line.
@@ -82,6 +87,14 @@ export default function PortfolioChart({data}: PortfolioChartProps) {
             vectorEffect="non-scaling-stroke"
           />
         </svg>
+
+        {/* One point draws no line. Not in the SVG, which would stretch the dot. */}
+        {data.length === 1 && (
+          <div
+            className="absolute left-0 h-2 w-2 -translate-y-1/2 rounded-full bg-accent"
+            style={{ top: `${100 - percentFromValue(data[0].value)}%` }}
+          />
+        )}
       </div>
 
       <div />

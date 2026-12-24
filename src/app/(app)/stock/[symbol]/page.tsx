@@ -4,7 +4,7 @@ import StockHeader from "@/components/stock/StockHeader";
 import YourPosition, { type Position } from "@/components/stock/YourPosition";
 import { getCompanyProfile, getQuote } from "@/lib/finnhub";
 import { prisma } from "@/lib/prisma";
-import { getCurrentUserId } from "@/lib/session";
+import { requireUserId } from "@/lib/session";
 
 // TODO: real news via Alpha Vantage once there's a caching plan, since this page gets hit too often for the 25/day budget.
 const MOCK_NEWS: NewsItem[] = [
@@ -21,15 +21,16 @@ export default async function StockDetailPage({params}: StockDetailPageProps) {
   const { symbol: rawSymbol } = await params;
   const symbol = rawSymbol.toUpperCase();
 
-  const userId = await getCurrentUserId();
+  const userId = await requireUserId();
   const [quote, profile, account] = await Promise.all([
     getQuote(symbol),
-    getCompanyProfile(symbol),
-    userId ? prisma.account.findUnique({ where: { userId } }) : null,
+    // Optional: only supplies the name and logo.
+    getCompanyProfile(symbol).catch(() => null),
+    prisma.account.findUnique({ where: { userId } }),
   ]);
 
   const [watchlistItem, holding] = await Promise.all([
-    userId ? prisma.watchlistItem.findUnique({ where: { userId_symbol: { userId, symbol } } }) : null,
+    prisma.watchlistItem.findUnique({ where: { userId_symbol: { userId, symbol } } }),
     account ? prisma.holding.findUnique({ where: { accountId_symbol: { accountId: account.id, symbol } } }) : null,
   ]);
 

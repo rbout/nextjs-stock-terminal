@@ -5,8 +5,7 @@ import { useState } from "react";
 
 import Modal from "@/components/ui/Modal";
 import type { WatchlistItem } from "@/components/dashboard/Watchlist";
-
-const SYMBOL_PATTERN = /^[A-Z]{1,5}$/;
+import { INVALID_SYMBOL_MESSAGE, SYMBOL_PATTERN } from "@/lib/symbol";
 
 type AddStockModalProps = {
   isOpen: boolean;
@@ -33,7 +32,7 @@ export default function AddStockModal({isOpen, onClose, onAdded}: AddStockModalP
   async function handleSubmit() {
     const trimmed = symbol.trim();
     if (!SYMBOL_PATTERN.test(trimmed)) {
-      setError("Enter a valid ticker symbol (e.g. AAPL).");
+      setError(INVALID_SYMBOL_MESSAGE);
       return;
     }
 

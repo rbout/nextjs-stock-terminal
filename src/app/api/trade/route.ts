@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
-import { getQuotes } from "@/lib/finnhub";
+import { getQuote, type Quote } from "@/lib/finnhub";
 import { prisma } from "@/lib/prisma";
 import { upsertTodaysSnapshot } from "@/lib/portfolio";
 import { getCurrentUserId } from "@/lib/session";
+import { INVALID_SYMBOL_MESSAGE, SYMBOL_PATTERN } from "@/lib/symbol";
 
 const tradeSchema = z.object({
   type: z.enum(["BUY", "SELL"]),
@@ -12,7 +13,7 @@ const tradeSchema = z.object({
     .string()
     .trim()
     .toUpperCase()
-    .regex(/^[A-Z]{1,5}$/, "Enter a valid ticker symbol (e.g. AAPL)"),
+    .regex(SYMBOL_PATTERN, INVALID_SYMBOL_MESSAGE),
   quantity: z.number().int().positive().max(1_000_000, "Quantity is too large"),
 });
 
@@ -52,8 +53,16 @@ export async function POST(request: Request) {
   }
 
   // Same validate-by-quote pattern as the watchlist: confirms the symbol and gets the fill price in one call.
-  const quotes = await getQuotes([symbol]);
-  const quote = quotes.get(symbol);
+  let quote: Quote | null;
+  try {
+    quote = await getQuote(symbol);
+  } catch {
+    // Finnhub failed, so we can't tell if the symbol is real.
+    return NextResponse.json(
+      { error: `Couldn't get a price for ${symbol} right now. Please try again in a moment.` },
+      { status: 503 }
+    );
+  }
   if (!quote) {
     return NextResponse.json(
       { error: `${symbol} isn't a recognized ticker symbol` },
@@ -66,20 +75,27 @@ export async function POST(request: Request) {
 
   try {
     await prisma.$transaction(async (tx) => {
+      // Update cash first: it locks the account row, so concurrent trades can't read a stale holding.
+      if (type === "BUY") {
+        const debited = await tx.account.updateMany({
+          where: { id: account.id, cashBalance: { gte: amount } },
+          data: { cashBalance: { decrement: amount } },
+        });
+        if (debited.count === 0) {
+          throw new TradeError("Insufficient buying power");
+        }
+      } else {
+        await tx.account.update({
+          where: { id: account.id },
+          data: { cashBalance: { increment: amount } },
+        });
+      }
+
       const holding = await tx.holding.findUnique({
         where: { accountId_symbol: { accountId: account.id, symbol } },
       });
 
       if (type === "BUY") {
-        if (amount > Number(account.cashBalance)) {
-          throw new TradeError("Insufficient buying power");
-        }
-
-        await tx.account.update({
-          where: { id: account.id },
-          data: { cashBalance: { decrement: amount } },
-        });
-
         if (holding) {
           const newQuantity = holding.quantity + quantity;
           const newAvgCost =
@@ -97,11 +113,6 @@ export async function POST(request: Request) {
         if (!holding || holding.quantity < quantity) {
           throw new TradeError("You don't own enough shares to sell that many");
         }
-
-        await tx.account.update({
-          where: { id: account.id },
-          data: { cashBalance: { increment: amount } },
-        });
 
         const remainingQuantity = holding.quantity - quantity;
         if (remainingQuantity === 0) {

@@ -4,7 +4,7 @@ import { X } from "lucide-react";
 import { useState } from "react";
 
 import Modal from "@/components/ui/Modal";
-import { formatWholeCurrency } from "@/lib/format";
+import { formatCurrency, formatWholeCurrency } from "@/lib/format";
 
 const PRESET_AMOUNTS = [1000, 10000, 50000, 100000];
 
@@ -20,7 +20,12 @@ export default function DepositModal({isOpen, onClose, onSuccess}: DepositModalP
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const amount = customAmount ? Number(customAmount) || 0 : selectedPreset ?? 0;
+  const amount = customAmount
+    ? Math.round((Number(customAmount) || 0) * 100) / 100
+    : selectedPreset ?? 0;
+  const formattedAmount = Number.isInteger(amount)
+    ? formatWholeCurrency(amount)
+    : formatCurrency(amount);
 
   function selectPreset(preset: number) {
     setSelectedPreset(preset);
@@ -126,7 +131,7 @@ export default function DepositModal({isOpen, onClose, onSuccess}: DepositModalP
         disabled={amount <= 0 || isSubmitting}
         className="mt-6 w-full cursor-pointer rounded-lg bg-accent py-3 text-sm font-semibold text-background transition-colors hover:bg-accent/90 disabled:cursor-not-allowed disabled:opacity-60"
       >
-        {isSubmitting ? "Depositing…" : `Deposit ${formatWholeCurrency(amount)}`}
+        {isSubmitting ? "Depositing…" : `Deposit ${formattedAmount}`}
       </button>
     </Modal>
   );

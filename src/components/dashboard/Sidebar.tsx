@@ -1,6 +1,6 @@
 "use client";
 
-import { Briefcase, ChevronDown, Home, LineChart, LogOut, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { ChevronDown, Home, LineChart, LogOut, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType } from "react";
@@ -15,17 +15,17 @@ type NavItem = {
 
 const NAV_ITEMS: NavItem[] = [
   { href: "/", label: "home", icon: Home },
-  { href: "/portfolio", label: "portfolio", icon: Briefcase },
   { href: "/market", label: "market", icon: LineChart },
 ];
 
 type SidebarProps = {
   initialCollapsed: boolean;
-  userName?: string;
-  userEmail?: string;
+  userName: string;
+  userEmail: string;
 };
 
-export default function Sidebar({initialCollapsed, userName = "Sophie Bennett", userEmail = "sophie.bennett@gmail.com"}: SidebarProps) {
+// Below `md` this is a top bar.
+export default function Sidebar({initialCollapsed, userName, userEmail}: SidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -74,24 +74,24 @@ export default function Sidebar({initialCollapsed, userName = "Sophie Bennett", 
 
   return (
     <aside
-      className={`flex shrink-0 flex-col border-r border-card-border bg-card transition-[width] duration-200 ${
-        isCollapsed ? "w-16" : "w-52"
+      className={`flex shrink-0 items-center border-b border-card-border bg-card transition-[width] duration-200 md:flex-col md:items-stretch md:border-r md:border-b-0 ${
+        isCollapsed ? "md:w-16" : "md:w-52"
       }`}
     >
-      <div ref={menuRef} className="relative border-b border-card-border">
+      <div ref={menuRef} className="relative md:border-b md:border-card-border">
         <button
           type="button"
           onClick={() => setMenuOpen((open) => !open)}
           aria-expanded={menuOpen}
           aria-label="Account menu"
           title={isCollapsed ? userName : undefined}
-          className="flex w-full cursor-pointer items-center gap-3 px-4 py-4 text-left hover:bg-background"
+          className="flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left md:py-4 hover:bg-background"
         >
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent/15 text-sm font-semibold text-accent">
             {initials}
           </div>
           <div
-            className={`flex min-w-0 flex-1 items-center gap-2 overflow-hidden transition-all duration-200 ${
+            className={`hidden min-w-0 flex-1 items-center gap-2 overflow-hidden md:flex transition-all duration-200 ${
               isCollapsed ? "max-w-0 opacity-0" : "max-w-[180px] opacity-100 delay-100"
             }`}
           >
@@ -110,8 +110,8 @@ export default function Sidebar({initialCollapsed, userName = "Sophie Bennett", 
 
         {menuOpen && (
           <div
-            className={`absolute top-full z-10 mt-1 overflow-hidden rounded-lg border border-card-border bg-card shadow-md ${
-              isCollapsed ? "left-full ml-2 w-40" : "inset-x-3"
+            className={`absolute top-full left-3 z-20 mt-1 w-40 overflow-hidden rounded-lg border border-card-border bg-card shadow-md ${
+              isCollapsed ? "md:left-full md:ml-2" : "md:right-3 md:w-auto"
             }`}
           >
             <button
@@ -127,7 +127,7 @@ export default function Sidebar({initialCollapsed, userName = "Sophie Bennett", 
         )}
       </div>
 
-      <nav className="flex-1 space-y-1 px-3 py-4">
+      <nav className="flex flex-1 gap-1 px-3 md:flex-col md:py-4">
         {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
           const isActive = pathname === href;
           return (
@@ -144,7 +144,7 @@ export default function Sidebar({initialCollapsed, userName = "Sophie Bennett", 
               <Icon size={16} className="shrink-0" />
               <span
                 className={`overflow-hidden whitespace-nowrap transition-all duration-200 ${
-                  isCollapsed ? "max-w-0 opacity-0" : "max-w-[120px] opacity-100 delay-100"
+                  isCollapsed ? "md:max-w-0 md:opacity-0" : "md:max-w-[120px] md:opacity-100 md:delay-100"
                 }`}
               >
                 {label}
@@ -159,7 +159,7 @@ export default function Sidebar({initialCollapsed, userName = "Sophie Bennett", 
         onClick={toggleCollapsed}
         title={isCollapsed ? "Expand" : undefined}
         aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-        className="flex cursor-pointer items-center gap-2 border-t border-card-border px-4 py-4 text-sm text-secondary transition-colors hover:text-primary"
+        className="hidden cursor-pointer items-center gap-2 border-t border-card-border px-4 py-4 text-sm text-secondary transition-colors hover:text-primary md:flex"
       >
         {isCollapsed ? <PanelLeftOpen size={16} className="shrink-0" /> : <PanelLeftClose size={16} className="shrink-0" />}
         <span

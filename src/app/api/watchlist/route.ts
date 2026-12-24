@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
-import { getQuotes } from "@/lib/finnhub";
+import { getQuote, type Quote } from "@/lib/finnhub";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUserId } from "@/lib/session";
+import { INVALID_SYMBOL_MESSAGE, SYMBOL_PATTERN } from "@/lib/symbol";
 import { getWatchlistWithQuotes } from "@/lib/watchlist";
 
 const addSymbolSchema = z.object({
@@ -11,7 +12,7 @@ const addSymbolSchema = z.object({
     .string()
     .trim()
     .toUpperCase()
-    .regex(/^[A-Z]{1,5}$/, "Enter a valid ticker symbol (e.g. AAPL)"),
+    .regex(SYMBOL_PATTERN, INVALID_SYMBOL_MESSAGE),
 });
 
 export async function GET() {
@@ -50,8 +51,17 @@ export async function POST(request: Request) {
   const { symbol } = parsed.data;
 
   // Confirm it's a real symbol before letting someone add it.
-  const quotes = await getQuotes([symbol]);
-  if (!quotes.has(symbol)) {
+  let quote: Quote | null;
+  try {
+    quote = await getQuote(symbol);
+  } catch {
+    // Finnhub failed, so we can't tell if the symbol is real.
+    return NextResponse.json(
+      { error: `Couldn't get a price for ${symbol} right now. Please try again in a moment.` },
+      { status: 503 }
+    );
+  }
+  if (!quote) {
     return NextResponse.json(
       { error: `${symbol} isn't a recognized ticker symbol` },
       { status: 400 }
@@ -70,13 +80,12 @@ export async function POST(request: Request) {
 
   await prisma.watchlistItem.create({ data: { userId, symbol } });
 
-  const quote = quotes.get(symbol);
   return NextResponse.json(
     {
       item: {
         symbol,
-        last: quote?.price ?? null,
-        todaysChangePercent: quote?.changePercent ?? null,
+        last: quote.price,
+        todaysChangePercent: quote.changePercent,
       },
     },
     { status: 201 }

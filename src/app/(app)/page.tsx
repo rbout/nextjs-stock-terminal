@@ -1,23 +1,23 @@
 import DashboardOverview from "@/components/dashboard/DashboardOverview";
 import { prisma } from "@/lib/prisma";
 import {
-  ensureTodaysSnapshot,
   getEarliestSnapshotDate,
   getHoldingsWithQuotes,
   getPortfolioHistory,
   getPortfolioPerformanceSummary,
   hasTraded,
+  refreshTodaysSnapshot,
   type PortfolioHistoryPoint,
   type PortfolioPerformanceSummary,
 } from "@/lib/portfolio";
-import { getCurrentUserId } from "@/lib/session";
+import { requireUserId } from "@/lib/session";
 import { getWatchlistWithQuotes } from "@/lib/watchlist";
 
 export default async function HomePage() {
-  const userId = await getCurrentUserId();
+  const userId = await requireUserId();
   const [account, watchlistItems] = await Promise.all([
-    userId ? prisma.account.findUnique({ where: { userId } }) : null,
-    userId ? getWatchlistWithQuotes(userId) : [],
+    prisma.account.findUnique({ where: { userId } }),
+    getWatchlistWithQuotes(userId),
   ]);
   const cashBalance = Number(account?.cashBalance ?? 0);
 
@@ -28,7 +28,7 @@ export default async function HomePage() {
   let earliestSnapshotDate: string | null = null;
   if (account) {
     [portfolioValue, holdings] = await Promise.all([
-      ensureTodaysSnapshot(account.id),
+      refreshTodaysSnapshot(account.id),
       getHoldingsWithQuotes(account.id),
     ]);
     // Only show the chart/performance stats once there's an actual trade.

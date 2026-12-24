@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { hashPassword } from "@/lib/password";
 import { prisma } from "@/lib/prisma";
-import { createSession, setSessionCookie } from "@/lib/session";
+import { startSession } from "@/lib/session";
 
 const signupSchema = z.object({
   name: z.string().trim().min(1, "Name is required").max(100),
@@ -45,8 +45,7 @@ export async function POST(request: Request) {
     data: { name, email, passwordHash },
   });
 
-  const token = await createSession(user.id);
-  await setSessionCookie(token);
+  await startSession(user.id, { remember: true });
 
   return NextResponse.json(
     { user: { id: user.id, name: user.name, email: user.email } },

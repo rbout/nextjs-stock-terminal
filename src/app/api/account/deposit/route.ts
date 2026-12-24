@@ -9,7 +9,7 @@ const depositSchema = z.object({
   amount: z
     .number()
     .finite()
-    .positive()
+    .min(0.01, "Amount must be at least $0.01")
     .max(1_000_000, "Amount must be $1,000,000 or less"),
 });
 

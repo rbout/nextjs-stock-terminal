@@ -3,11 +3,12 @@ import { z } from "zod";
 
 import { verifyPassword } from "@/lib/password";
 import { prisma } from "@/lib/prisma";
-import { createSession, setSessionCookie } from "@/lib/session";
+import { startSession } from "@/lib/session";
 
 const signinSchema = z.object({
   email: z.string().trim().toLowerCase().email("Enter a valid email"),
   password: z.string().min(1, "Password is required"),
+  remember: z.boolean().default(false),
 });
 
 export async function POST(request: Request) {
@@ -28,7 +29,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const { email, password } = parsed.data;
+  const { email, password, remember } = parsed.data;
 
   // Same generic message whether the email doesn't exist or the password is wrong. Specific errors here let an attacker enumerate real accounts.
   const invalidCredentials = () =>
@@ -44,8 +45,7 @@ export async function POST(request: Request) {
     return invalidCredentials();
   }
 
-  const token = await createSession(user.id);
-  await setSessionCookie(token);
+  await startSession(user.id, { remember });
 
   return NextResponse.json(
     { user: { id: user.id, name: user.name, email: user.email } },

@@ -1,9 +1,19 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 
 import AuthCard from "@/components/login/AuthCard";
 import RibbonBackground from "@/components/login/RibbonBackground";
+import { safeRedirectPath } from "@/lib/redirect";
+import { getCurrentUserId } from "@/lib/session";
 
-export default function LoginPage() {
+type LoginPageProps = {
+  searchParams: Promise<{ from?: string | string[] }>;
+};
+
+export default async function LoginPage({ searchParams }: LoginPageProps) {
+  const redirectTo = safeRedirectPath((await searchParams).from);
+  if (await getCurrentUserId()) redirect(redirectTo);
+
   return (
     <div className="relative flex flex-1 flex-col overflow-hidden">
       <div className="absolute inset-0 hidden md:block">
@@ -18,7 +28,7 @@ export default function LoginPage() {
       </header>
 
       <main className="relative z-10 flex flex-1 items-center justify-center px-6 py-10">
-        <AuthCard />
+        <AuthCard redirectTo={redirectTo} />
       </main>
 
       <footer className="relative z-10 border-t border-card-border px-6 py-6 text-center text-sm text-secondary">

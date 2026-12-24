@@ -4,19 +4,36 @@ import { Search } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
+export const STOCK_SEARCH_INPUT_ID = "stock-search";
+
 type SearchResult = {
   symbol: string;
   name: string;
 };
 
+// `query` is what the items are for, which can lag behind the input.
+type ResultSet = {
+  query: string;
+  items: SearchResult[];
+};
+
+const NO_RESULTS: ResultSet = { query: "", items: [] };
 const DEBOUNCE_MS = 250;
+
+async function fetchResults(query: string): Promise<SearchResult[]> {
+  const response = await fetch(`/api/stocks/search?q=${encodeURIComponent(query)}`);
+  if (!response.ok) return [];
+  const data = await response.json();
+  return data.results ?? [];
+}
 
 export default function StockSearch() {
   const router = useRouter();
   const containerRef = useRef<HTMLDivElement>(null);
 
   const [query, setQuery] = useState("");
-  const [results, setResults] = useState<SearchResult[]>([]);
+  const [resultSet, setResultSet] = useState<ResultSet>(NO_RESULTS);
+  const results = resultSet.items;
   const [isOpen, setIsOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
 
@@ -25,19 +42,22 @@ export default function StockSearch() {
     // Nothing to fetch: results were already cleared by the change handler.
     if (trimmed.length === 0) return;
 
+    let isStale = false;
     const timeout = setTimeout(async () => {
       try {
-        const response = await fetch(`/api/stocks/search?q=${encodeURIComponent(trimmed)}`);
-        if (!response.ok) return;
-        const data = await response.json();
-        setResults(data.results ?? []);
+        const items = await fetchResults(trimmed);
+        if (isStale) return;
+        setResultSet({ query: trimmed, items });
         setActiveIndex(-1);
       } catch {
         // A failed search just leaves the dropdown empty, not worth surfacing an error for.
       }
     }, DEBOUNCE_MS);
 
-    return () => clearTimeout(timeout);
+    return () => {
+      isStale = true;
+      clearTimeout(timeout);
+    };
   }, [query]);
 
   useEffect(() => {
@@ -54,10 +74,25 @@ export default function StockSearch() {
   }, [isOpen]);
 
   function goToSymbol(symbol: string) {
-    router.push(`/stock/${symbol.toUpperCase()}`);
+    router.push(`/stock/${encodeURIComponent(symbol.toUpperCase())}`);
     setQuery("");
-    setResults([]);
+    setResultSet(NO_RESULTS);
     setIsOpen(false);
+  }
+
+  async function goToBestMatch(input: HTMLInputElement) {
+    const trimmed = query.trim();
+    if (trimmed.length === 0) return;
+
+    // Enter can beat the debounced search, leaving old results.
+    const matches =
+      resultSet.query === trimmed ? results : await fetchResults(trimmed).catch(() => []);
+    // The input changed during the lookup.
+    if (input.value.trim() !== trimmed) return;
+
+    const exactMatch = matches.find((result) => result.symbol === trimmed.toUpperCase());
+    // No match: let the stock page decide if it's real.
+    goToSymbol((exactMatch ?? matches[0])?.symbol ?? trimmed);
   }
 
   function handleKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
@@ -79,25 +114,22 @@ export default function StockSearch() {
     }
 
     if (event.key === "Enter") {
-      const trimmed = query.trim();
       if (activeIndex >= 0 && results[activeIndex]) {
         goToSymbol(results[activeIndex].symbol);
-      } else if (results.length > 0) {
-        goToSymbol(results[0].symbol);
-      } else if (trimmed.length > 0) {
-        // No results yet, so let the stock page decide if it's a real symbol.
-        goToSymbol(trimmed);
+      } else {
+        goToBestMatch(event.currentTarget);
       }
     }
   }
 
   return (
-    <div ref={containerRef} className="relative w-full max-w-xs">
+    <div ref={containerRef} className="relative w-full sm:max-w-xs">
       <Search
         size={16}
         className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted"
       />
       <input
+        id={STOCK_SEARCH_INPUT_ID}
         type="search"
         placeholder="Search..."
         aria-label="Search"
@@ -106,7 +138,8 @@ export default function StockSearch() {
           const value = event.target.value;
           setQuery(value);
           setIsOpen(true);
-          if (value.trim().length === 0) setResults([]);
+          setActiveIndex(-1);
+          if (value.trim().length === 0) setResultSet(NO_RESULTS);
         }}
         onFocus={() => setIsOpen(true)}
         onKeyDown={handleKeyDown}

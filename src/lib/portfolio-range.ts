@@ -3,14 +3,16 @@ export const PORTFOLIO_RANGES = ["1M", "3M", "1Y", "All"] as const;
 export type PortfolioRange = (typeof PORTFOLIO_RANGES)[number];
 
 export function cutoffDateForRange(range: PortfolioRange): Date | null {
+  // UTC, to match snapshot dates.
   const now = new Date();
+  const [year, month, day] = [now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()];
   switch (range) {
     case "1M":
-      return new Date(now.getFullYear(), now.getMonth() - 1, now.getDate());
+      return new Date(Date.UTC(year, month - 1, day));
     case "3M":
-      return new Date(now.getFullYear(), now.getMonth() - 3, now.getDate());
+      return new Date(Date.UTC(year, month - 3, day));
     case "1Y":
-      return new Date(now.getFullYear() - 1, now.getMonth(), now.getDate());
+      return new Date(Date.UTC(year - 1, month, day));
     case "All":
       return null;
   }

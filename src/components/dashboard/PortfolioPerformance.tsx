@@ -10,12 +10,14 @@ import { getDefaultRange, isRangeRedundant, PORTFOLIO_RANGES, type PortfolioRang
 type PortfolioPerformanceProps = {
   initialData?: PortfolioHistoryPoint[];
   initialEarliestSnapshotDate?: string | null;
-  onMakeTrade?: () => void;
+  currentValue: number;
+  onMakeTrade: () => void;
 };
 
 export default function PortfolioPerformance({
   initialData = [],
   initialEarliestSnapshotDate = null,
+  currentValue,
   onMakeTrade,
 }: PortfolioPerformanceProps) {
   const [earliestDate] = useState(
@@ -26,6 +28,12 @@ export default function PortfolioPerformance({
   );
   const [points, setPoints] = useState(initialData);
   const [isLoading, setIsLoading] = useState(false);
+
+  // The last point is always today's, so use the live value to reflect deposits.
+  const chartData = points.map((point, i) => ({
+    date: point.date,
+    value: i === points.length - 1 ? currentValue : point.totalValue,
+  }));
 
   const selectedRangeIsRedundant = isRangeRedundant(selectedRange, earliestDate);
 
@@ -105,9 +113,7 @@ export default function PortfolioPerformance({
       ) : (
         <>
           <div className="mt-6 flex flex-1 items-center">
-            <PortfolioChart
-              data={points.map((point) => ({ date: point.date, value: point.totalValue }))}
-            />
+            <PortfolioChart data={chartData} />
           </div>
           {selectedRangeIsRedundant && (
             <p className="mt-2 text-center text-xs text-muted">
