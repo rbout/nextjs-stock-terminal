@@ -2,7 +2,7 @@ import KeyStats from "@/components/stock/KeyStats";
 import MarketNews from "@/components/stock/MarketNews";
 import StockHeader from "@/components/stock/StockHeader";
 import YourPosition, { type Position } from "@/components/stock/YourPosition";
-import { getCompanyNews, getCompanyProfile, getQuote } from "@/lib/finnhub";
+import { getCompanyNews, getCompanyProfile, getKeyMetrics, getQuote } from "@/lib/finnhub";
 import { prisma } from "@/lib/prisma";
 import { requireUserId } from "@/lib/session";
 
@@ -15,11 +15,12 @@ export default async function StockDetailPage({params}: StockDetailPageProps) {
   const symbol = rawSymbol.toUpperCase();
 
   const userId = await requireUserId();
-  const [quote, profile, news, account] = await Promise.all([
+  const [quote, profile, news, metrics, account] = await Promise.all([
     getQuote(symbol),
     // Optional: only supplies the name and logo.
     getCompanyProfile(symbol).catch(() => null),
     getCompanyNews(symbol).catch(() => null),
+    getKeyMetrics(symbol).catch(() => null),
     prisma.account.findUnique({ where: { userId } }),
   ]);
 
@@ -67,7 +68,7 @@ export default async function StockDetailPage({params}: StockDetailPageProps) {
 
         <div className="space-y-6">
           <YourPosition symbol={symbol} position={position} />
-          <KeyStats />
+          <KeyStats quote={quote} metrics={metrics} />
         </div>
       </div>
     </main>

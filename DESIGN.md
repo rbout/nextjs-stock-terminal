@@ -120,8 +120,10 @@ enough that it's felt more than seen.
   hidden), tooltip on hover, tap-to-reveal equivalent needed for mobile
 - Price chart with time-range toggle + "Delayed 15 min" label directly on
   the chart
-- Key stats card: open, prev close, day range, 52w range, volume, market
-  cap, P/E, dividend yield
+- Key stats card: day and 52-week range bars (low to high, dot at the current
+  price), then a grid of open, previous close, market cap, 10-day average
+  volume, P/E, dividend yield. Missing values show "—"; missing ranges are
+  left out
 - About/company overview blurb + sector/industry/employee count
 - Ticker-specific news with bullish/bearish sentiment tags
 - "Your position" widget: shares owned, avg cost/share, market value, total
