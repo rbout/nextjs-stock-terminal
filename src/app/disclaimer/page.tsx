@@ -18,7 +18,7 @@ const SECTIONS = [
   },
   {
     heading: "Market data may be wrong",
-    body: "Prices come from third-party providers and can be delayed, incomplete, or inaccurate. Some content, including the news on stock pages, is sample data.",
+    body: "Prices and news come from third-party providers and can be delayed, incomplete, or inaccurate.",
   },
   {
     heading: "Not financial advice",

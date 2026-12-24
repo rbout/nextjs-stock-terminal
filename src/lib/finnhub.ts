@@ -149,3 +149,59 @@ export async function searchSymbols(query: string): Promise<SymbolSearchResult[]
     .slice(0, 8)
     .map((item) => ({ symbol: item.displaySymbol, name: item.description }));
 }
+
+type FinnhubNewsResponse = {
+  id: number;
+  datetime: number; // unix seconds
+  headline: string;
+  source: string;
+  url: string;
+}[];
+
+export type NewsItem = {
+  id: number;
+  headline: string;
+  source: string;
+  url: string;
+  publishedAt: Date;
+};
+
+const NEWS_WINDOW_DAYS = 7;
+
+function toDateParam(date: Date): string {
+  return date.toISOString().slice(0, 10);
+}
+
+// Newest first.
+export async function getCompanyNews(symbol: string, limit = 5): Promise<NewsItem[]> {
+  const apiKey = getApiKey();
+  const now = new Date();
+  const from = new Date(now.getTime() - NEWS_WINDOW_DAYS * 86_400_000);
+  const url = new URL(`${BASE_URL}/company-news`);
+  url.searchParams.set("symbol", symbol);
+  url.searchParams.set("from", toDateParam(from));
+  url.searchParams.set("to", toDateParam(now));
+  url.searchParams.set("token", apiKey);
+
+  const res = await fetch(url.toString(), {
+    next: { revalidate: 900 },
+  });
+
+  if (!res.ok) {
+    throw new Error(`Finnhub request failed: ${res.status}`);
+  }
+
+  const data = (await res.json()) as FinnhubNewsResponse;
+
+  return data
+    .filter((item) => item.headline && /^https?:\/\//.test(item.url))
+    .sort((a, b) => b.datetime - a.datetime)
+    .slice(0, limit)
+    .map((item) => ({
+      id: item.id,
+      headline: item.headline,
+      source: item.source,
+      url: item.url,
+      publishedAt: new Date(item.datetime * 1000),
+    }));
+}
