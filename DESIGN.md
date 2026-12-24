@@ -118,8 +118,9 @@ enough that it's felt more than seen.
   Buy / Sell buttons
 - Sell button disabled when the user owns 0 shares — grayed out (not
   hidden), tooltip on hover, tap-to-reveal equivalent needed for mobile
-- Price chart with time-range toggle + "Delayed 15 min" label directly on
-  the chart
+- Price chart: full width under the header, gold line, 1M/3M/1Y toggle
+  (defaults to 3M), change over the range, price and date on hover. Daily
+  closes for 1M/3M, weekly for 1Y, ending at the current price
 - Key stats card: day and 52-week range bars (low to high, dot at the current
   price), then a grid of open, previous close, market cap, 10-day average
   volume, P/E, dividend yield. Missing values show "—"; missing ranges are

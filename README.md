@@ -24,8 +24,8 @@ Built by [Robert Boutillier](https://www.linkedin.com/in/robert-boutillier-0aa0b
   charting library
 - **Data**: two providers split by call frequency — see [Data budget](#data-budget)
   - [Alpha Vantage](https://www.alphavantage.co/) free tier (25 req/day,
-    5/min, shared across all visitors) for low-frequency data: company
-    overview, economic indicators, market status
+    5/min, shared across all visitors) for low-frequency data: price
+    history, company overview, economic indicators, market status
   - [Finnhub](https://finnhub.io/) free tier (60 req/min, no daily cap) for
     the high-frequency path: quotes, symbol search, company profile/logo,
     company news
@@ -95,9 +95,10 @@ design notes.
 Two providers, split by how often each one needs to be called:
 
 - **Alpha Vantage** (`src/lib/alpha-vantage.ts`): 25 requests/day, 5/minute,
-  shared across all visitors — not per-user. Reserved for data that's
-  rarely called and can be cached for a long time (company overview,
-  economic indicators, market status).
+  shared across all visitors — not per-user. Price history is saved in the
+  database and fetched at most once a day per symbol. Otherwise reserved for
+  data that's rarely called and can be cached for a long time (company
+  overview, economic indicators, market status).
 - **Finnhub** (`src/lib/finnhub.ts`): 60 requests/minute, no daily cap.
   Handles the high-frequency path this app actually hammers — quotes for
   the watchlist/holdings/stock detail, symbol search, company profile, news —

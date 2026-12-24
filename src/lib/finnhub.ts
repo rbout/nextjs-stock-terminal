@@ -32,6 +32,7 @@ export type Quote = {
   dayHigh: number | null;
   dayLow: number | null;
   previousClose: number | null;
+  tradedAt: Date;
 };
 
 // All-zeros is Finnhub's response for an unrecognized symbol.
@@ -65,6 +66,7 @@ export async function getQuote(symbol: string): Promise<Quote | null> {
     dayHigh: data.h || null,
     dayLow: data.l || null,
     previousClose: data.pc || null,
+    tradedAt: data.t ? new Date(data.t * 1000) : new Date(),
   };
 }
 

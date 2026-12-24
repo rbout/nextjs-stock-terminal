@@ -1,5 +1,9 @@
+import { Suspense } from "react";
+
 import KeyStats from "@/components/stock/KeyStats";
 import MarketNews from "@/components/stock/MarketNews";
+import PriceHistoryCard, { PriceHistoryMessage } from "@/components/stock/PriceHistoryCard";
+import PriceHistorySection from "@/components/stock/PriceHistorySection";
 import StockHeader from "@/components/stock/StockHeader";
 import YourPosition, { type Position } from "@/components/stock/YourPosition";
 import { getCompanyNews, getCompanyProfile, getKeyMetrics, getQuote } from "@/lib/finnhub";
@@ -62,6 +66,19 @@ export default async function StockDetailPage({params}: StockDetailPageProps) {
         sharesOwned={holding?.quantity ?? 0}
         buyingPower={Number(account?.cashBalance ?? 0)}
       />
+
+      <div className="mt-6">
+        <Suspense
+          key={symbol}
+          fallback={
+            <PriceHistoryCard>
+              <PriceHistoryMessage>Loading…</PriceHistoryMessage>
+            </PriceHistoryCard>
+          }
+        >
+          <PriceHistorySection quote={quote} />
+        </Suspense>
+      </div>
 
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
         <MarketNews items={news} />

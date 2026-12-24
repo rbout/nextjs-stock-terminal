@@ -5,6 +5,8 @@ type AlphaVantageParams = Record<string, string>;
 // The API returns wildly different shapes per `function`, and typing each one isn't worth it until real UI is consuming the data, callers can narrow this themselves.
 type AlphaVantageResponse = Record<string, unknown>;
 
+export class AlphaVantageLimitError extends Error {}
+
 function getApiKey(): string {
   const key = process.env.ALPHA_VANTAGE_API_KEY;
   if (!key) {
@@ -37,7 +39,7 @@ async function callAlphaVantage(
   const data = (await res.json()) as AlphaVantageResponse;
 
   if (data.Note || data.Information) {
-    throw new Error(String(data.Note ?? data.Information));
+    throw new AlphaVantageLimitError(String(data.Note ?? data.Information));
   }
 
   return data;
@@ -47,11 +49,16 @@ export function getQuote(symbol: string) {
   return callAlphaVantage({ function: "GLOBAL_QUOTE", symbol }, 300);
 }
 
+// Time series aren't cached here: price-history.ts saves them to the database.
 export function getDailyTimeSeries(symbol: string) {
   return callAlphaVantage(
     { function: "TIME_SERIES_DAILY", symbol, outputsize: "compact" },
-    3600
+    0
   );
+}
+
+export function getWeeklyTimeSeries(symbol: string) {
+  return callAlphaVantage({ function: "TIME_SERIES_WEEKLY_ADJUSTED", symbol }, 0);
 }
 
 export function getTopMovers() {
